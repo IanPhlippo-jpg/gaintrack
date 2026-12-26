@@ -5,8 +5,6 @@ import { Input } from "@/components/ui/input";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import { useStore } from "@/store/useStore";
 import { computeGoals } from "@/lib/calc";
-import { levelProgress, levelTitle } from "@/lib/gamification";
-import { totalXp } from "@/lib/stats";
 import type { Activity, Goals, Profile } from "@/store/types";
 import { cn, fmtKg } from "@/lib/utils";
 import { AccountSection, AdminSection } from "@/screens/AccountSection";
@@ -93,8 +91,6 @@ export function ProfileDrawer({ open, onOpenChange }: { open: boolean; onOpenCha
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const resetAll = useStore((s) => s.resetAll);
-  const xp = useStore((s) => totalXp(s));
-  const lp = levelProgress(xp);
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [updating, setUpdating] = React.useState(false);
 
@@ -115,14 +111,8 @@ export function ProfileDrawer({ open, onOpenChange }: { open: boolean; onOpenCha
   };
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} title="Profiel en doelen" description={`Level ${lp.level} · ${levelTitle(lp.level)} · ${xp.toLocaleString("nl-BE")} XP`} full>
+    <Drawer open={open} onOpenChange={onOpenChange} title="Profiel en doelen" description="Account, gegevens en standaarddoelen" full>
       <div className="space-y-5">
-        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${lp.pct}%` }} />
-        </div>
-        <p className="-mt-3 text-xs text-muted-foreground">
-          {lp.current.toLocaleString("nl-BE")} / {lp.needed.toLocaleString("nl-BE")} XP tot level {lp.level + 1}
-        </p>
 
         <AccountSection />
 
@@ -186,6 +176,7 @@ export function ProfileDrawer({ open, onOpenChange }: { open: boolean; onOpenCha
             {field("waterMl", "Water", "l", 0.25)}
             {field("targetWeight", "Streefgewicht", "kg", 0.5)}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">Op dagen met een menu in je voedingsschema gelden de calorieën en macro's van dat menu. Deze waarden gelden voor dagen zonder schema.</p>
         </div>
 
         <div className="rounded-2xl border bg-card p-4">
@@ -210,7 +201,7 @@ export function ProfileDrawer({ open, onOpenChange }: { open: boolean; onOpenCha
 
         <div className="rounded-2xl border border-destructive/40 p-4">
           <p className="text-sm font-semibold">Alles wissen</p>
-          <p className="mb-3 text-xs text-muted-foreground">Verwijdert de logs, trainingen en XP van dit account op dit toestel en start de quiz opnieuw. Je account en pincode blijven bestaan.</p>
+          <p className="mb-3 text-xs text-muted-foreground">Verwijdert de logs, trainingen en voedingsschema's van dit account op dit toestel en start de quiz opnieuw. Je account en pincode blijven bestaan.</p>
           {confirmReset ? (
             <div className="flex gap-2">
               <Button variant="destructive" size="sm" onClick={() => { resetAll(); onOpenChange(false); setConfirmReset(false); }}>

@@ -11,8 +11,8 @@ import { ExerciseMedia } from "@/components/ui/exercise-media";
 import AnimatedTabs from "@/components/ui/animated-tabs";
 import { useStore } from "@/store/useStore";
 import { achievementProgress } from "@/hooks/useGoalEngine";
-import { ACHIEVEMENTS, levelProgress } from "@/lib/gamification";
-import { activityHeatmap, currentStreak, dailyGoals, dayNutrition, exerciseById, longestStreak, personalRecords, strengthHistory, totalXp, weeklyVolume } from "@/lib/stats";
+import { ACHIEVEMENTS } from "@/lib/gamification";
+import { activityHeatmap, currentStreak, dailyGoals, dayNutrition, exerciseById, longestStreak, personalRecords, strengthHistory, weeklyVolume } from "@/lib/stats";
 import { workoutVolume } from "@/lib/calc";
 import { fmtShort, fromKey, lastNDays, todayKey } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -39,8 +39,6 @@ export function StatsScreen() {
 
 function Overview() {
   const state = useStore();
-  const xp = totalXp(state);
-  const lp = levelProgress(xp);
   const streak = currentStreak(state);
   const longest = longestStreak(state);
   const week = lastNDays(7);
@@ -87,7 +85,7 @@ function Overview() {
 
       <Section title="Activiteit">
         <Card className="p-4">
-          <CalendarHeatmap data={heat} label="XP" streaks={{ current: streak, longest }} />
+          <CalendarHeatmap data={heat} label="doelen" streaks={{ current: streak, longest }} />
         </Card>
       </Section>
 
@@ -120,8 +118,8 @@ function Overview() {
 
       <Section title="Totalen">
         <div className="grid grid-cols-2 gap-3">
-          <StatCard title="Totaal XP" value={xp} change={undefined} />
-          <StatCard title="Level" value={lp.level} />
+          <StatCard title="Perfecte dagen" value={Object.keys(state.perfectDays).length} />
+          <StatCard title="Uit schema afgevinkt" value={state.foodLog.filter((e) => e.planItemId).length} />
           <StatCard title="Trainingen" value={state.workouts.length} />
           <StatCard title="Totaal getild" value={totalVolume >= 10000 ? Math.round(totalVolume / 1000) : totalVolume} unit={totalVolume >= 10000 ? "ton" : "kg"} />
           <StatCard title="Langste streak" value={longest} unit="dagen" />

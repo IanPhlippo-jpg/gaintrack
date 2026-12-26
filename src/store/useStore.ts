@@ -1,18 +1,16 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { accountStorage } from "@/store/storage";
-import { hasPerk } from "@/lib/unlocks";
-import { totalXp } from "@/lib/stats";
 import type {
-  Challenge, Exercise, Food, FoodEntry, Goals, MealType, Profile, Routine, SetLog, Settings, WeightEntry, Workout, XpEvent,
-  Cosmetics,
+  Exercise, Food, FoodEntry, Goals, MealType, Profile, Routine, SetLog, Settings, WeightEntry, Workout,
+  Cosmetics, DayMenu, MonthPlan, PlanItem,
 } from "./types";
 import { SEED_ROUTINES } from "@/data/exercises";
-import { todayKey, weekdayOf } from "@/lib/date";
+import { todayKey } from "@/lib/date";
 import { uid, round } from "@/lib/utils";
 import { bestSet, e1rm } from "@/lib/calc";
-import { XP } from "@/lib/gamification";
-import { coinsEarned, growthFactor, isConsumable, petNow, shopItem, type Pet, type PetSlot } from "@/lib/shop";
+import { coinsEarned, COIN_RATES, growthFactor, isConsumable, legacyCoins, LEGACY_LEVEL_ITEMS, petNow, shopItem, type Pet, type PetSlot } from "@/lib/shop";
+import { emptyMonth, monthKey } from "@/lib/mealplan";
 
 export interface AppState {
   onboarded: boolean;
@@ -28,17 +26,20 @@ export interface AppState {
   workouts: Workout[];
   activeWorkout: Workout | null;
   weights: WeightEntry[];
-  xpEvents: XpEvent[];
+  /** dagmenu's van het voedingsschema */
+  menus: DayMenu[];
+  /** schema per maand (YYYY-MM) */
+  mealPlans: Record<string, MonthPlan>;
   achievements: Record<string, string>;
   perfectDays: Record<string, true>;
-  challengesDone: Record<string, Challenge>;
   /** laatst getoonde feestmoment (voor toasts) */
-  lastCelebration: { id: string; title: string; subtitle?: string; xp?: number; at: number } | null;
+  lastCelebration: { id: string; title: string; subtitle?: string; coins?: number; at: number } | null;
   cosmetics: Cosmetics;
-  /** Weekbonus (perk) al uitgekeerd per weekstart */
-  weekBonuses: Record<string, true>;
-  /** coins uitgegeven in de winkel (verdiend = afgeleid uit XP, zie lib/shop.ts) */
+  /** coins uitgegeven in de winkel (verdiend = afgeleid uit wat je deed, zie lib/shop.ts) */
   coinsSpent: number;
+  /** saldo uit de vroegere XP-regeling, en de dag vanaf wanneer coins afgeleid worden */
+  coinsBase: number;
+  coinsSince: string;
   /** gekochte permanente items (accessoires, stijl, profiel) */
   purchases: string[];
   pet: Pet | null;
@@ -61,6 +62,21 @@ export interface AppState {
   removeFoodEntry: (id: string) => void;
   addWater: (day: string, ml: number) => void;
 
+  // voedingsschema
+  saveMenu: (menu: DayMenu) => void;
+  removeMenu: (id: string) => void;
+  /** menu voor een weekdag (0 = zondag) in een maand; null = geen menu */
+  setMonthWeekday: (month: string, weekday: number, menuId: string | null) => void;
+  /** afwijkend menu voor één dag; undefined = weer het menu van die weekdag volgen */
+  setPlanDay: (day: string, menuId: string | null | undefined) => void;
+  /** kopieert het weekschema van een maand naar andere maanden (afwijkende dagen niet) */
+  copyMonth: (from: string, to: string[]) => void;
+  clearMonth: (month: string) => void;
+  /** vinkt een menu-item af (zet het in de voedingslog) of weer uit */
+  togglePlanItem: (day: string, item: PlanItem) => void;
+  /** vinkt alle items van een maaltijd (of de hele dag) af */
+  checkPlanItems: (day: string, items: PlanItem[]) => void;
+
   // training
   addCustomExercise: (ex: Omit<Exercise, "id" | "custom">) => Exercise;
   updateExercise: (id: string, patch: Partial<Exercise>) => void;
@@ -80,14 +96,11 @@ export interface AppState {
   logWeight: (day: string, kg: number) => void;
   removeWeight: (day: string) => void;
 
-  // gamification
-  awardXp: (amount: number, reason: string, day?: string) => void;
+  // badges en vieringen
   unlockAchievement: (id: string, title: string) => void;
   markPerfectDay: (day: string, streak: number) => void;
-  markChallengeDone: (challenge: Challenge) => void;
-  celebrate: (c: { title: string; subtitle?: string; xp?: number }) => void;
+  celebrate: (c: { title: string; subtitle?: string; coins?: number }) => void;
   setCosmetics: (patch: Partial<Cosmetics>) => void;
-  markWeekBonus: (weekStart: string, xp: number) => void;
 
   // winkel en diertje
   adoptPet: (name: string) => void;
@@ -122,14 +135,15 @@ export const useStore = create<AppState>()(
       workouts: [],
       activeWorkout: null,
       weights: [],
-      xpEvents: [],
+      menus: [],
+      mealPlans: {},
       achievements: {},
       perfectDays: {},
-      challengesDone: {},
       lastCelebration: null,
       cosmetics: {},
-      weekBonuses: {},
       coinsSpent: 0,
+      coinsBase: 0,
+      coinsSince: todayKey(),
       purchases: [],
       pet: null,
 
@@ -142,7 +156,7 @@ export const useStore = create<AppState>()(
         const s = get();
         const item = shopItem(itemId);
         if (!item) return false;
-        const balance = coinsEarned(totalXp(s)) - s.coinsSpent;
+        const balance = coinsEarned(s) - s.coinsSpent;
         if (balance < item.price) return false;
         if (isConsumable(item)) {
           if (!s.pet) return false;
@@ -203,8 +217,6 @@ export const useStore = create<AppState>()(
           kcal: round(food.kcal * k), protein: round(food.protein * k, 1), carbs: round(food.carbs * k, 1), fat: round(food.fat * k, 1), at: Date.now(),
         };
         set((s) => ({ foodLog: [...s.foodLog, entry] }));
-        // Hooguit 6 maaltijd-registraties per dag leveren XP op.
-        if (get().foodLog.filter((e) => e.day === day).length <= 6) get().awardXp(XP.meal, `Maaltijd gelogd: ${food.name}`, day);
       },
       updateFoodEntry: (id, grams) =>
         set((s) => ({
@@ -215,14 +227,67 @@ export const useStore = create<AppState>()(
           }),
         })),
       removeFoodEntry: (id) => set((s) => ({ foodLog: s.foodLog.filter((e) => e.id !== id) })),
-      addWater: (day, ml) => {
-        const before = get().water[day] ?? 0;
-        set((s) => ({ water: { ...s.water, [day]: Math.max(0, (s.water[day] ?? 0) + ml) } }));
-        // XP enkel zolang je onder je dagdoel zit: eindeloos water tikken levert niets op.
-        if (ml > 0 && before < get().goals.waterMl) get().awardXp(XP.water, "Water gedronken", day);
-        return;
+      addWater: (day, ml) => set((s) => ({ water: { ...s.water, [day]: Math.max(0, (s.water[day] ?? 0) + ml) } })),
 
+      saveMenu: (menu) =>
+        set((s) => ({ menus: s.menus.some((m) => m.id === menu.id) ? s.menus.map((m) => (m.id === menu.id ? menu : m)) : [...s.menus, menu] })),
+      removeMenu: (id) =>
+        set((s) => ({
+          menus: s.menus.filter((m) => m.id !== id),
+          mealPlans: Object.fromEntries(
+            Object.entries(s.mealPlans).map(([k, p]) => [
+              k,
+              { weekdays: p.weekdays.map((w) => (w === id ? null : w)), days: Object.fromEntries(Object.entries(p.days).filter(([, v]) => v !== id)) },
+            ]),
+          ),
+        })),
+      setMonthWeekday: (month, weekday, menuId) =>
+        set((s) => {
+          const p = s.mealPlans[month] ?? emptyMonth();
+          const weekdays = [...p.weekdays];
+          weekdays[weekday] = menuId;
+          return { mealPlans: { ...s.mealPlans, [month]: { ...p, weekdays } } };
+        }),
+      setPlanDay: (day, menuId) =>
+        set((s) => {
+          const month = monthKey(day);
+          const p = s.mealPlans[month] ?? emptyMonth();
+          const days = { ...p.days };
+          if (menuId === undefined) delete days[day];
+          else days[day] = menuId;
+          return { mealPlans: { ...s.mealPlans, [month]: { ...p, days } } };
+        }),
+      copyMonth: (from, to) =>
+        set((s) => {
+          const src = s.mealPlans[from];
+          if (!src) return {};
+          const plans = { ...s.mealPlans };
+          for (const m of to) if (m !== from) plans[m] = { weekdays: [...src.weekdays], days: { ...(plans[m]?.days ?? {}) } };
+          return { mealPlans: plans };
+        }),
+      clearMonth: (month) =>
+        set((s) => {
+          const plans = { ...s.mealPlans };
+          delete plans[month];
+          return { mealPlans: plans };
+        }),
+      togglePlanItem: (day, item) => {
+        const existing = get().foodLog.find((e) => e.day === day && e.planItemId === item.id);
+        if (existing) {
+          set((s) => ({ foodLog: s.foodLog.filter((e) => e.id !== existing.id) }));
+          return;
+        }
+        get().checkPlanItems(day, [item]);
       },
+      checkPlanItems: (day, items) =>
+        set((s) => {
+          const have = new Set(s.foodLog.filter((e) => e.day === day && e.planItemId).map((e) => e.planItemId));
+          const now = Date.now();
+          const add: FoodEntry[] = items
+            .filter((i) => !have.has(i.id))
+            .map((i) => ({ id: uid(), day, meal: i.meal, foodId: i.foodId, name: i.name, grams: i.grams, kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, at: now, planItemId: i.id }));
+          return add.length ? { foodLog: [...s.foodLog, ...add] } : {};
+        }),
 
       addCustomExercise: (ex) => {
         const e: Exercise = { ...ex, id: "c-" + uid(), custom: true };
@@ -344,32 +409,19 @@ export const useStore = create<AppState>()(
           if (prevBest > 0 && e1rm(best.weight, best.reps) > prevBest + 0.01) prs.push(ex.exerciseId);
         }
         done.prs = prs;
-        const sets = done.exercises.reduce((n, ex) => n + ex.sets.length, 0);
         // Je diertje traint mee: een afgewerkte training maakt het blij.
         set((st) => ({ workouts: [...st.workouts, done], activeWorkout: null, pet: st.pet ? (() => { const p = petNow(st.pet); return { ...p, fun: Math.min(100, p.fun + 25) }; })() : null }));
-        get().awardXp(XP.workout + sets * XP.set, `Training afgewerkt: ${done.name}`, done.day);
-        if (prs.length) get().awardXp(prs.length * XP.pr, `${prs.length} nieuw${prs.length > 1 ? "e" : ""} PR${prs.length > 1 ? "'s" : ""}`, done.day);
         return done;
       },
       cancelWorkout: () => set({ activeWorkout: null }),
       deleteWorkout: (id) => set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) })),
 
-      logWeight: (day, kg) => {
-        const existed = get().weights.some((w) => w.day === day);
+      logWeight: (day, kg) =>
         set((s) => ({
           weights: [...s.weights.filter((w) => w.day !== day), { day, kg: round(kg, 1), at: Date.now() }].sort((a, b) => a.day.localeCompare(b.day)),
-        }));
-        if (!existed) get().awardXp(XP.weight, "Gewicht ingegeven", day);
-      },
+        })),
       removeWeight: (day) => set((s) => ({ weights: s.weights.filter((w) => w.day !== day) })),
 
-      awardXp: (amount, reason, day = todayKey()) =>
-        set((s) => {
-          // Voordeel "Dubbele XP in het weekend" (level 8+): zaterdag en zondag tellen dubbel.
-          const weekend = weekdayOf(day) === 0 || weekdayOf(day) === 6;
-          const doubled = weekend && amount > 0 && hasPerk(totalXp(s), "perk-weekend-xp");
-          return { xpEvents: [...s.xpEvents, { id: uid(), day, amount: doubled ? amount * 2 : amount, reason: doubled ? `${reason} (x2 weekend)` : reason, at: Date.now() }] };
-        }),
       unlockAchievement: (id, title) => {
         if (get().achievements[id]) return;
         set((s) => ({
@@ -379,31 +431,17 @@ export const useStore = create<AppState>()(
       },
       markPerfectDay: (day, streak) => {
         if (get().perfectDays[day]) return;
-        const bonus = XP.perfectDay + Math.min(10, streak) * XP.streakBonusPerDay;
         set((s) => ({ perfectDays: { ...s.perfectDays, [day]: true } }));
-        get().awardXp(bonus, `Perfecte dag (streak ${streak})`, day);
-        get().celebrate({ title: "Perfecte dag!", subtitle: streak > 1 ? `${streak} dagen op rij` : "Alle dagdoelen gehaald", xp: bonus });
-      },
-      markChallengeDone: (challenge) => {
-        if (get().challengesDone[challenge.day]) return;
-        set((s) => ({ challengesDone: { ...s.challengesDone, [challenge.day]: challenge } }));
-        get().awardXp(challenge.xp, `Uitdaging: ${challenge.title}`, challenge.day);
-        get().celebrate({ title: "Uitdaging gehaald!", subtitle: challenge.title, xp: challenge.xp });
+        get().celebrate({ title: "Perfecte dag!", subtitle: streak > 1 ? `${streak} dagen op rij` : "Alle dagdoelen gehaald", coins: COIN_RATES.perfectDay });
       },
       celebrate: (c) => set({ lastCelebration: { id: uid(), at: Date.now(), ...c } }),
       setCosmetics: (patch) => set((s) => ({ cosmetics: { ...s.cosmetics, ...patch } })),
-      markWeekBonus: (weekStart, xp) => {
-        if (get().weekBonuses[weekStart]) return;
-        set((s) => ({ weekBonuses: { ...s.weekBonuses, [weekStart]: true } }));
-        get().awardXp(xp, "Weekbonus: 5 perfecte dagen in een week");
-        set({ lastCelebration: { id: uid(), title: "Weekbonus!", subtitle: `+${xp} XP voor 5 perfecte dagen deze week`, xp, at: Date.now() } });
-      },
       clearCelebration: () => set({ lastCelebration: null }),
       resetAll: () =>
         set({
           onboarded: false, profile: DEFAULT_PROFILE, goals: DEFAULT_GOALS, settings: DEFAULT_SETTINGS, customFoods: [], favoriteFoodIds: [], foodLog: [], water: {},
-          customExercises: [], routines: SEED_ROUTINES, workouts: [], activeWorkout: null, weights: [], xpEvents: [], achievements: {},
-          perfectDays: {}, challengesDone: {}, lastCelebration: null, cosmetics: {}, weekBonuses: {}, coinsSpent: 0, purchases: [], pet: null,
+          customExercises: [], routines: SEED_ROUTINES, workouts: [], activeWorkout: null, weights: [], menus: [], mealPlans: {}, achievements: {},
+          perfectDays: {}, lastCelebration: null, cosmetics: {}, coinsSpent: 0, coinsBase: 0, coinsSince: todayKey(), purchases: [], pet: null,
         }),
     }),
     {
@@ -413,8 +451,27 @@ export const useStore = create<AppState>()(
       skipHydration: true,
       partialize: (s) => ({ ...s, lastCelebration: null }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<AppState>;
-        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) }, profile: { ...DEFAULT_PROFILE, ...(p.profile ?? {}) }, cosmetics: p.cosmetics ?? {}, weekBonuses: p.weekBonuses ?? {}, coinsSpent: p.coinsSpent ?? 0, purchases: p.purchases ?? [], pet: p.pet ?? null };
+        const { xpEvents, challengesDone: _c, weekBonuses: _w, ...p } = (persisted ?? {}) as Partial<AppState> & {
+          xpEvents?: { amount: number }[];
+          challengesDone?: unknown;
+          weekBonuses?: unknown;
+        };
+        let purchases = p.purchases ?? [];
+        let coinsBase = p.coinsBase;
+        let coinsSince = p.coinsSince;
+        // Overgang van XP en levels naar coins uit je schema: je saldo en de items van je level blijven van jou.
+        if (coinsBase === undefined) {
+          const old = legacyCoins((xpEvents ?? []).reduce((a, e) => a + e.amount, 0));
+          coinsBase = old.coins;
+          coinsSince = todayKey();
+          purchases = [...new Set([...purchases, ...LEGACY_LEVEL_ITEMS.filter(([, l]) => old.level >= l).map(([id]) => id)])];
+        }
+        return {
+          ...current, ...p,
+          settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) }, profile: { ...DEFAULT_PROFILE, ...(p.profile ?? {}) },
+          cosmetics: p.cosmetics ?? {}, coinsSpent: p.coinsSpent ?? 0, coinsBase, coinsSince: coinsSince ?? todayKey(), purchases, pet: p.pet ?? null,
+          menus: p.menus ?? [], mealPlans: p.mealPlans ?? {},
+        };
       },
     },
   ),

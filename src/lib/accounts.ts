@@ -168,15 +168,3 @@ export async function updateAccount(r: Registry, accountId: string, patch: Parti
   await saveRegistry(registry);
   return registry;
 }
-
-/** Gegevens (store-state) van een account op dit toestel lezen, bv. voor het klassement. */
-export async function readAccountState<T = unknown>(accountId: string): Promise<T | null> {
-  try {
-    const raw = await appStorage.getItem(`${LEGACY_DATA_KEY}:${accountId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { state?: T };
-    return parsed.state ?? null;
-  } catch {
-    return null;
-  }
-}

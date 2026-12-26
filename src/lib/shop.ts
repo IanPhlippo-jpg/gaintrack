@@ -1,22 +1,45 @@
 /**
  * Coins, winkel en het diertje.
  *
- * Coins worden afgeleid uit je XP (zoals je level): 1 coin per 10 XP en bij elk nieuw level een pot van 50 × level.
- * Wat je uitgeeft staat in de store (coinsSpent). Zo krijgen bestaande spelers meteen coins voor hun huidige level
- * en kan een coin nooit twee keer worden uitgekeerd.
+ * Coins verdien je door je schema te volgen: per afgevinkt menu-item, per perfecte dag, per afgewerkte training
+ * en per weging. Ze worden afgeleid uit wat je deed (vanaf coinsSince), dus een vinkje uit en weer aan levert
+ * niets extra op. Wat je uitgeeft staat in coinsSpent. Het saldo van vóór deze regeling zit in coinsBase.
  */
-import { levelFromXp } from "@/lib/gamification";
+import type { AppState } from "@/store/useStore";
 import type { UnlockKind } from "@/lib/unlocks";
 
-export const COINS_PER_XP = 1 / 10;
-export const levelCoins = (level: number) => (level <= 1 ? 0 : 50 * level);
+export const COIN_RATES = { planItem: 2, perfectDay: 20, workout: 15, weighIn: 3 } as const;
 
-export function coinsEarned(xp: number) {
-  const level = levelFromXp(xp);
-  let c = Math.floor(Math.max(0, xp) * COINS_PER_XP);
-  for (let l = 2; l <= level; l++) c += levelCoins(l);
-  return c;
+type CoinState = Pick<AppState, "foodLog" | "perfectDays" | "workouts" | "weights" | "coinsBase" | "coinsSince">;
+
+export function coinsEarned(s: CoinState) {
+  const since = s.coinsSince || "0000-00-00";
+  const after = (day: string) => day >= since;
+  return (
+    (s.coinsBase ?? 0) +
+    s.foodLog.filter((e) => e.planItemId && after(e.day)).length * COIN_RATES.planItem +
+    Object.keys(s.perfectDays).filter(after).length * COIN_RATES.perfectDay +
+    s.workouts.filter((w) => w.endedAt && after(w.day)).length * COIN_RATES.workout +
+    s.weights.filter((w) => after(w.day)).length * COIN_RATES.weighIn
+  );
 }
+
+/** Coins die een account onder de oude regeling (XP en levels) verdiend had; enkel voor de overgang. */
+export function legacyCoins(xp: number) {
+  const xpForLevel = (l: number) => (l <= 1 ? 0 : Math.round((800 * (l - 1) ** 2.1) / 10) * 10);
+  let level = 1;
+  while (xpForLevel(level + 1) <= Math.max(0, xp)) level++;
+  let c = Math.floor(Math.max(0, xp) / 10);
+  for (let l = 2; l <= level; l++) c += 50 * l;
+  return { coins: c, level };
+}
+
+/** Profielitems die vroeger bij een level hoorden: wie dat level had, krijgt ze bij de overgang. */
+export const LEGACY_LEVEL_ITEMS: [string, number][] = [
+  ["ring-bronze", 2], ["accent-goud", 3], ["titel-doorzetter", 4], ["ring-silver", 6], ["accent-roze", 7], ["titel-krachtpatser", 9],
+  ["ring-gold", 10], ["accent-groen", 11], ["confetti-gold", 13], ["titel-beest", 14], ["ring-diamond", 15], ["accent-vuur", 17],
+  ["ring-legend", 20], ["titel-legende", 20], ["confetti-rainbow", 25], ["titel-onsterfelijk", 30],
+];
 
 /* ---------------- Diertje ---------------- */
 
@@ -121,7 +144,7 @@ export interface ShopItem {
   /** kleur of achtergrond van het diertje */
   petColor?: string;
   petBackground?: string;
-  /** profielitem: zelfde systeem als de levelbeloningen */
+  /** profielitem: ring, accentkleur, titel of confetti */
   cosmetic?: { kind: Exclude<UnlockKind, "perk">; value: string };
 }
 
@@ -158,7 +181,16 @@ export const SHOP: ShopItem[] = [
   ...Object.entries(PET_BACKGROUNDS)
     .filter(([id]) => id !== "standaard")
     .map(([id, b]): ShopItem => ({ id: `achtergrond-${id}`, cat: "stijl", name: `Achtergrond: ${b.label}`, desc: "Nieuwe plek voor je diertje.", price: id === "ruimte" ? 250 : 150, icon: "🖼️", petBackground: id })),
-  // Profiel (zichtbaar in het klassement)
+  // Profiel
+  { id: "ring-bronze", cat: "profiel", name: "Bronzen ring", desc: "Bronzen ring rond je avatar.", price: 80, icon: "🥉", cosmetic: { kind: "frame", value: "bronze" } },
+  { id: "ring-silver", cat: "profiel", name: "Zilveren ring", desc: "Zilveren ring rond je avatar.", price: 150, icon: "🥈", cosmetic: { kind: "frame", value: "silver" } },
+  { id: "ring-gold", cat: "profiel", name: "Gouden ring", desc: "Gouden ring met gloed rond je avatar.", price: 300, icon: "🥇", cosmetic: { kind: "frame", value: "gold" } },
+  { id: "ring-diamond", cat: "profiel", name: "Diamanten ring", desc: "IJsblauwe ring met gloed.", price: 450, icon: "💎", cosmetic: { kind: "frame", value: "diamond" } },
+  { id: "ring-legend", cat: "profiel", name: "Regenboogring", desc: "Regenboogring die draait.", price: 800, icon: "🌈", cosmetic: { kind: "frame", value: "legend" } },
+  { id: "accent-goud", cat: "profiel", name: "Accent: Goud", desc: "Knoppen, ringen en grafieken in goud.", price: 150, icon: "🎨", cosmetic: { kind: "accent", value: "goud" } },
+  { id: "accent-roze", cat: "profiel", name: "Accent: Roze", desc: "Zacht roze accent in de hele app.", price: 150, icon: "🌸", cosmetic: { kind: "accent", value: "roze" } },
+  { id: "accent-groen", cat: "profiel", name: "Accent: Groen", desc: "Fris groen accent.", price: 150, icon: "🌿", cosmetic: { kind: "accent", value: "groen" } },
+  { id: "accent-vuur", cat: "profiel", name: "Accent: Vuur", desc: "Oranjerood accent.", price: 150, icon: "🔥", cosmetic: { kind: "accent", value: "vuur" } },
   { id: "ring-neon", cat: "profiel", name: "Neonring", desc: "Roze-blauwe gloed rond je avatar.", price: 250, icon: "💫", cosmetic: { kind: "frame", value: "neon" } },
   { id: "ring-vuur", cat: "profiel", name: "Vuurring", desc: "Oranje gloed rond je avatar.", price: 300, icon: "🔥", cosmetic: { kind: "frame", value: "vuur" } },
   { id: "ring-smaragd", cat: "profiel", name: "Smaragdring", desc: "Groene gloed rond je avatar.", price: 300, icon: "💚", cosmetic: { kind: "frame", value: "smaragd" } },
@@ -166,10 +198,17 @@ export const SHOP: ShopItem[] = [
   { id: "kleur-oceaan", cat: "profiel", name: "Accent: Oceaan", desc: "Knoppen en grafieken in oceaanblauw.", price: 150, icon: "🌊", cosmetic: { kind: "accent", value: "oceaan" } },
   { id: "kleur-citroen", cat: "profiel", name: "Accent: Citroen", desc: "Fris geel accent.", price: 150, icon: "🍋", cosmetic: { kind: "accent", value: "citroen" } },
   { id: "kleur-magenta", cat: "profiel", name: "Accent: Magenta", desc: "Fel roze-paars accent.", price: 150, icon: "💜", cosmetic: { kind: "accent", value: "magenta" } },
-  { id: "titel-gymrat", cat: "profiel", name: "Titel: Gymrat", desc: "Titel onder je naam in het klassement.", price: 100, icon: "🏷️", cosmetic: { kind: "title", value: "Gymrat" } },
-  { id: "titel-eiwitprof", cat: "profiel", name: "Titel: Eiwitprof", desc: "Titel in het klassement.", price: 100, icon: "🏷️", cosmetic: { kind: "title", value: "Eiwitprof" } },
-  { id: "titel-ijzervreter", cat: "profiel", name: "Titel: IJzervreter", desc: "Titel in het klassement.", price: 150, icon: "🏷️", cosmetic: { kind: "title", value: "IJzervreter" } },
+  { id: "titel-doorzetter", cat: "profiel", name: "Titel: Doorzetter", desc: "Titel onder je naam op het inlogscherm.", price: 100, icon: "🏷️", cosmetic: { kind: "title", value: "Doorzetter" } },
+  { id: "titel-krachtpatser", cat: "profiel", name: "Titel: Krachtpatser", desc: "Titel onder je naam.", price: 150, icon: "🏷️", cosmetic: { kind: "title", value: "Krachtpatser" } },
+  { id: "titel-beest", cat: "profiel", name: "Titel: Beest", desc: "Titel onder je naam.", price: 200, icon: "🏷️", cosmetic: { kind: "title", value: "Beest" } },
+  { id: "titel-legende", cat: "profiel", name: "Titel: Legende", desc: "Titel onder je naam.", price: 400, icon: "👑", cosmetic: { kind: "title", value: "Legende" } },
+  { id: "titel-onsterfelijk", cat: "profiel", name: "Titel: Onsterfelijk", desc: "Titel onder je naam.", price: 600, icon: "⚜️", cosmetic: { kind: "title", value: "Onsterfelijk" } },
+  { id: "titel-gymrat", cat: "profiel", name: "Titel: Gymrat", desc: "Titel onder je naam.", price: 100, icon: "🏷️", cosmetic: { kind: "title", value: "Gymrat" } },
+  { id: "titel-eiwitprof", cat: "profiel", name: "Titel: Eiwitprof", desc: "Titel onder je naam.", price: 100, icon: "🏷️", cosmetic: { kind: "title", value: "Eiwitprof" } },
+  { id: "titel-ijzervreter", cat: "profiel", name: "Titel: IJzervreter", desc: "Titel onder je naam.", price: 150, icon: "🏷️", cosmetic: { kind: "title", value: "IJzervreter" } },
   { id: "titel-dierenvriend", cat: "profiel", name: "Titel: Dierenvriend", desc: "Voor wie goed voor zijn diertje zorgt.", price: 120, icon: "🏷️", cosmetic: { kind: "title", value: "Dierenvriend" } },
+  { id: "confetti-gold", cat: "profiel", name: "Gouden confetti", desc: "Gouden confetti bij elke viering.", price: 150, icon: "🎉", cosmetic: { kind: "confetti", value: "gold" } },
+  { id: "confetti-rainbow", cat: "profiel", name: "Regenboogconfetti", desc: "Alle kleuren bij elke viering.", price: 250, icon: "🎊", cosmetic: { kind: "confetti", value: "rainbow" } },
   { id: "confetti-hartjes", cat: "profiel", name: "Roze confetti", desc: "Roze en rode confetti bij elke viering.", price: 120, icon: "💖", cosmetic: { kind: "confetti", value: "hartjes" } },
   { id: "confetti-neon", cat: "profiel", name: "Neonconfetti", desc: "Felle neonkleuren bij elke viering.", price: 160, icon: "✨", cosmetic: { kind: "confetti", value: "neon" } },
 ];

@@ -48,7 +48,7 @@ export function CelebrationToast() {
             <p className="font-bold">{celebration.title}</p>
             {celebration.subtitle && <p className="truncate text-sm text-muted-foreground">{celebration.subtitle}</p>}
           </div>
-          {celebration.xp && <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">+{celebration.xp} XP</span>}
+          {celebration.coins && <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">+{celebration.coins} coins</span>}
         </motion.div>
       )}
     </AnimatePresence>

@@ -67,7 +67,7 @@ export function PinPad({ onDigit, onBackspace, disabled }: { onDigit: (d: string
 
 const AVATAR_SIZE = { sm: "size-9 text-sm", md: "size-12 text-lg", lg: "size-16 text-2xl", xl: "size-24 text-4xl" } as const;
 
-/** Ring rond de avatar, ontgrendeld per level (zie lib/unlocks.ts). */
+/** Ring rond de avatar, gekocht in de winkel (zie lib/unlocks.ts). */
 const FRAME_CLASS: Record<string, string> = {
   bronze: "ring-2 ring-[#C98A5A]",
   silver: "ring-2 ring-[#D8D4E6]",

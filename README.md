@@ -1,6 +1,6 @@
 # GainTrack
 
-Persoonlijke fitness-app (web-app/PWA + Capacitor iOS) om voeding, training en gewicht bij te houden, met dagelijkse doelen, streaks, XP en badges. Paars kleurenpalet: #0E0B1D, #2A1E4D, #5A3B8C, #8B7CC7, #C9C2E3, #3A3A52.
+Persoonlijke fitness-app (web-app/PWA + Capacitor iOS) om voeding, training en gewicht bij te houden, met een voedingsschema per maand en jaar, dagelijkse doelen, streaks en badges. Paars kleurenpalet: #0E0B1D, #2A1E4D, #5A3B8C, #8B7CC7, #C9C2E3, #3A3A52.
 
 **Online:** https://ianphlippo-jpg.github.io/gaintrack/ (wordt bij elke push op `master` opnieuw gepubliceerd via `.github/workflows/pages.yml`).
 
@@ -52,7 +52,7 @@ In Xcode: kies je team onder *Signing & Capabilities*, sluit je iPhone aan en dr
 - `src/components/ui/` – UI-componenten, grotendeels afkomstig van 21st.dev en aangepast (bottom nav, progress ring, count-up, weekpicker, heatmap, confetti, badges, tracker card, stat cards, drawer, tabs)
 - `src/components/ui/exercise-media.tsx` – het standaardontwerp voor oefeningsfoto's (start/eindpositie, spiergroep, materiaal)
 - `src/store/` – zustand-store met persist (localStorage in de browser, Capacitor Preferences op iOS)
-- `src/lib/` – berekeningen (e1RM, volume, trends), gamification (XP, levels, badges, uitdagingen), statistieken
+- `src/lib/` – berekeningen (e1RM, volume, trends), badges, voedingsschema (`mealplan.ts`), statistieken
 - `src/data/` – basisvoeding (NL), basisoefeningen (NL) en de fotodatabase (876 oefeningen, free-exercise-db)
 
 ## Accounts, pincode en toegangscodes
@@ -71,9 +71,17 @@ Eén vraag per scherm (naam, geslacht, leeftijd, lengte, gewicht, doel, activite
 ## Eigen schema's
 Training → **Nieuw schema**: naam en emoji, trainingsdagen, en oefeningen die je met meerdere tegelijk toevoegt (kiezer blijft open, afgevinkt wat al in het schema zit). Per oefening klap je sets, herhalingen en rust open; volgorde wisselen en verwijderen kan daar ook. Bestaande schema's bewerk je via het potlood.
 
-## Weekklassement en profielfoto
-Op Vandaag staat het **weekklassement** (XP van maandag tot zondag, met trainingen, sets en perfecte dagen als tiebreak), met een paneel per week. Het klassement is gedeeld via Supabase (project `zdiycofagksxoetewpjb`, regio eu-west-1): elke speler stuurt naam, foto en weekscore door en ziet de anderen, ook op andere gsm's. Opzet voor een nieuw project: voer `supabase/schema.sql` uit in het Supabase-project en zet `VITE_SUPABASE_URL` en `VITE_SUPABASE_ANON_KEY` als Actions-variabelen in de repo (Settings → Secrets and variables → Actions → Variables); de workflow bouwt ze mee. Elke speler stuurt dan zijn naam, foto en weekscore naar de tabellen `players` en `scores`.
-Een **profielfoto** kies je onder het profiel-icoon (verkleind tot 256 px, lokaal bewaard, meegestuurd naar het klassement).
+## Voedingsschema (dag, week, maand, jaar)
+Voeding → **Schema**. Eerst maak je **menu's** (bv. Trainingsdag, Rustdag): per maaltijd voedingsmiddelen met hun hoeveelheid, met de totalen naast je profieldoelen. Daarna plan je ze in:
+- **Maand**: een menu per weekdag (weekschema) en een kalender met de kleur van het menu per dag. Kopieer het weekschema naar de volgende maand of de rest van het jaar.
+- **Jaar**: alle maanden met het aantal geplande dagen, gemiddelde kcal en hoeveel je afvinkte. Vul in één tik een heel jaar met het weekschema van een maand (ook uit het jaar ervoor).
+- **Week**: maandag t.e.m. zondag met menu, macro's en afgevinkt per dag.
+- **Dag**: kies een afwijkend menu voor één dag (of geen) en vink af wat je gegeten hebt.
+
+Afvinken zet het item in je voedingslog (met een vinkje), dus de dagtotalen kloppen; weer uitvinken haalt het eruit. Op dagen met een menu komen de dagdoelen voor calorieën, eiwit, koolhydraten en vet uit dat menu; zonder menu gelden de doelen uit je profiel. De afvinklijst staat ook op Voeding (gekozen dag) en de volgende items op Vandaag. Code: `src/lib/mealplan.ts`, `src/screens/MealPlan.tsx`.
+
+## Profielfoto
+Een **profielfoto** kies je onder het profiel-icoon (verkleind tot 256 px, lokaal bewaard).
 
 ## Melding na je rusttijd (reps en gewicht invullen)
 Vink je een set af en vergrendel je je gsm (of ga je naar een andere app) terwijl de rust loopt, dan krijg je na de rusttijd een melding, bv. "Rust voorbij · Bankdrukken (barbell), set 3: 60 kg × 8. Tik om in te vullen." Tik je erop, dan opent de training met een klein invulscherm voor die set: gewicht en herhalingen staan al ingevuld (wat je invulde, anders de vorige set, anders vorige keer). **Set opslaan** vinkt de set af en start meteen de volgende rust. Ben je terug in de app voor de rust voorbij is, dan wordt de melding geschrapt.
@@ -83,7 +91,7 @@ Vink je een set af en vergrendel je je gsm (of ga je naar een andere app) terwij
 - Opzet (eenmalig): voer `supabase/push.sql` uit, zet de secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` en `VAPID_SUBJECT` en deploy de functie met `npx supabase functions deploy rest-push --project-ref zdiycofagksxoetewpjb --no-verify-jwt`. De geheime VAPID-sleutel staat buiten de repo; de publieke staat in `src/lib/push.ts`.
 
 ## Coins, winkel en je diertje
-Je verdient **coins** met XP: 1 coin per 10 XP, en bij elk nieuw level een pot van 50 × dat level (level 3 = 150 coins). Coins worden afgeleid uit je XP, net zoals je level, dus bestaande spelers krijgen meteen coins voor wat ze al haalden. Uitgegeven coins staan in de store (`coinsSpent`).
+Je verdient **coins** door je schema te volgen: 2 per afgevinkt item uit je voedingsschema, 20 per perfecte dag, 15 per afgewerkte training en 3 per weging. Coins worden afgeleid uit wat je deed (vanaf `coinsSince`), dus uit- en weer aanvinken levert niets extra op. Wat je vroeger met XP en levels verdiende, staat als startsaldo in `coinsBase`, en de profielitems die je met je level had, zijn gewoon van jou gebleven. Uitgegeven coins staan in `coinsSpent`.
 
 Op Vandaag staat **Je diertje**. Je adopteert het, geeft het een naam en het groeit van baby via kind en tiener tot volwassen (met spierballetjes). Eten, verzorging en plezier zakken met de tijd (na een dag zonder eten heeft het honger); 's nachts slaapt het. Een verwaarloosd diertje groeit maar half zo snel en elke afgewerkte training maakt het blij.
 
@@ -91,7 +99,7 @@ De winkel heeft vijf tabbladen:
 - **Eten** en **Verzorging**: geef je meteen (appel, eiwitshake, kip met rijst, bubbelbad, balletje ...). Ze vullen de balkjes en geven groeipunten.
 - **Accessoires**: petje, zweetband, koptelefoon, kroon, zonnebril, sjaal, gouden ketting, strikje, mini-halter, shakebeker. Je koopt ze één keer en doet ze aan of uit (één per plek: hoofd, ogen, nek, hand).
 - **Stijl**: andere kleuren en achtergronden (gym, strand, bos, ruimte) voor je diertje.
-- **Profiel**: extra avatar-ringen, accentkleuren, titels en confetti, bovenop wat je met levels ontgrendelt. Ringen en titels zien de anderen in het klassement.
+- **Profiel**: avatar-ringen, accentkleuren, titels en confetti. Ring en titel staan bij je naam op het inlogscherm.
 
 Permanente items vragen een tweede tik ter bevestiging. Code: `src/lib/shop.ts` (coins, catalogus, regels), `src/components/pet/PetAvatar.tsx` (tekening), `src/screens/PetDrawer.tsx` (scherm en winkel).
 
@@ -110,15 +118,11 @@ Profiel en doelen, herberekenen van macro's, rusttimer (aan/uit, standaardrust, 
 ## Liggende stand
 Op een liggende gsm (`short`-variant in `src/index.css`: landscape en hoogte ≤ 520 px) staat de navigatie als zijbalk links, krijgen Vandaag, Voeding, Gewicht en Statistieken twee kolommen, blijven panelen gecentreerd op maximaal 760 px en staat het pincodetoetsenbord naast de tekst.
 
-## Beloningen per level
-Onder de levelkaart op Vandaag staat **Beloningen**: elk level ontgrendelt iets (`src/lib/unlocks.ts`). Cosmetisch en zichtbaar voor anderen in het klassement: avatar-ringen (brons 2, zilver 6, goud 10, diamant 15, legende 20), accentkleuren (goud 3, roze 7, groen 11, vuur 17), titels (4, 9, 14, 20, 30) en confetti (13, 25). Voordelen: streak-schild op level 5 (een gemiste dag per week breekt de streak niet), dubbele XP in het weekend op level 8, weekbonus van 250 XP bij 5 perfecte dagen op level 12. Bij een nieuw level verschijnt een viering met wat je ontgrendeld hebt; op de levelkaart staat altijd de volgende beloning.
-
-## Gamification
-- **Dagdoelen**: calorieën binnen 7 %, eiwit, water, gewogen, training (of rustdag). Alles gehaald = perfecte dag (+100 XP + streakbonus).
+## Doelen, streak en badges
+- **Dagdoelen**: calorieën binnen 7 %, eiwit, water, gewogen, training (of rustdag). Kcal en eiwit volgen het menu van die dag uit je voedingsschema. Alles gehaald = perfecte dag.
 - **Streak**: aantal perfecte dagen op rij.
-- **Uitdaging van de dag**: wisselt per dag (eiwitboost, volume, sets, vroege weging, …), +30 tot +70 XP.
-- **XP**: maaltijd 10 (max. 6 per dag), water 5 (enkel tot je dagdoel), weging 25, training 60 + 2 per set, PR 40. Levels: 800 × (level − 1)^2,1 XP (level 5 bij 14.700, 10 bij 80.700, 20 bij 387.700).
-- **Badges**: 18 stuks, met voortgangsring voor wat nog te halen is.
+- **Badges**: 16 stuks (o.a. "Volgens plan": 7 dagen op rij je hele schema afgevinkt), met voortgangsring voor wat nog te halen is.
+- XP, levels, levelbeloningen, de uitdaging van de dag en het weekklassement zijn op 26 december 2026 verwijderd. De Supabase-tabellen `players` en `scores` worden niet meer gebruikt.
 
 ## Foto's bij oefeningen
 Elke oefening toont een foto van iemand die de oefening uitvoert, uit de open [free-exercise-db](https://github.com/yuhonas/free-exercise-db). Start- en eindpositie wisselen af; tikken wisselt handmatig. Eigen oefeningen krijgen een eigen foto (camera) of een foto uit de database.

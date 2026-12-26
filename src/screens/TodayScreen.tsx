@@ -1,23 +1,19 @@
 import { motion } from "motion/react";
 import * as React from "react";
-import { Check, ChevronRight, Droplets, Flame, Gift, Play, Scale, Target, Trophy, Utensils, Zap } from "lucide-react";
+import { Check, ChevronRight, Droplets, Flame, Play, Scale, Utensils } from "lucide-react";
 import { PageHeader, Section } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar";
-import { CountUp } from "@/components/ui/count-up";
 import { WeeklyBars } from "@/components/ui/weekly-bars";
-import { LeaderboardCard } from "@/screens/Leaderboard";
-import { RewardsDrawer } from "@/screens/RewardsDrawer";
 import { CoinPill, PetDrawer, StatBar, usePet } from "@/screens/PetDrawer";
 import { PetAvatar } from "@/components/pet/PetAvatar";
 import { moodOf, petNeed, stageOf } from "@/lib/shop";
-import { nextUnlock } from "@/lib/unlocks";
-import { xpForLevel } from "@/lib/gamification";
 import { useStore } from "@/store/useStore";
 import { useNav } from "@/App";
-import { coinBalance, challengeStatus, currentStreak, dailyGoals, routinesForDay, totalXp, xpOnDay } from "@/lib/stats";
-import { levelProgress, levelTitle, motivation } from "@/lib/gamification";
+import { coinBalance, currentStreak, dailyGoals, routinesForDay } from "@/lib/stats";
+import { motivation } from "@/lib/gamification";
+import { checkedItems, dayPlanProgress, menuTotals } from "@/lib/mealplan";
 import { fmtDay, shiftKey, todayKey, WEEKDAYS_NL, weekdayOf, weekStartKey } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -29,15 +25,12 @@ export function TodayScreen() {
   const doneCount = goals.filter((g) => g.done).length;
   const pct = (doneCount / goals.length) * 100;
   const streak = currentStreak(state);
-  const xp = totalXp(state);
-  const lp = levelProgress(xp);
-  const nextReward = nextUnlock(lp.level);
-  const [rewards, setRewards] = React.useState(false);
   const [petOpen, setPetOpen] = React.useState(false);
   const pet = usePet();
   const coins = coinBalance(state);
-  const todayXp = xpOnDay(state, today);
-  const challenge = challengeStatus(state, today);
+  const plan = dayPlanProgress(state, today);
+  const ticked = checkedItems(state, today);
+  const nextItems = plan ? plan.menu.items.filter((i) => !ticked.has(i.id)).slice(0, 3) : [];
   const planned = routinesForDay(state, today);
   const firstName = state.profile.name.split(" ")[0] || "Atleet";
   const hour = new Date().getHours();
@@ -58,32 +51,18 @@ export function TodayScreen() {
     <div className="short:grid short:grid-cols-2 short:items-start short:gap-x-2">
       <PageHeader title={`${greeting}, ${firstName}`} subtitle={fmtDay(today)} className="short:col-span-2" />
 
-      {/* Level + XP */}
+      {/* Dagdoelen in één oogopslag */}
       <Section>
         <Card className="relative overflow-hidden p-5">
           <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-primary/15 blur-3xl" />
           <div className="flex items-center gap-4">
-            <AnimatedCircularProgressBar value={lp.pct} gaugePrimaryColor="var(--primary)" gaugeSecondaryColor="var(--muted)" className="size-24 text-xl" strokeWidth={9}>
-              <span className="text-[10px] font-semibold uppercase text-muted-foreground">Level</span>
-              <span className="text-2xl font-extrabold leading-none">{lp.level}</span>
+            <AnimatedCircularProgressBar value={pct} gaugePrimaryColor="var(--primary)" gaugeSecondaryColor="var(--muted)" className="size-24 text-xl" strokeWidth={9}>
+              <span className="text-2xl font-extrabold leading-none tabular-nums">{doneCount}/{goals.length}</span>
+              <span className="text-[10px] font-semibold uppercase text-muted-foreground">doelen</span>
             </AnimatedCircularProgressBar>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-primary">{levelTitle(lp.level)}</p>
-              <p className="text-3xl font-extrabold tracking-tight">
-                <CountUp to={xp} duration={1} separator="." className="tabular-nums" /> <span className="text-base font-semibold text-muted-foreground">XP</span>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Nog {(lp.next - xp).toLocaleString("nl-BE")} XP tot level {lp.level + 1}
-              </p>
-              {nextReward && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Volgende beloning: <span className="font-semibold text-foreground">{nextReward.icon} {nextReward.name}</span> op level {nextReward.level}
-                </p>
-              )}
+              <p className="text-lg font-bold leading-snug">{motivation(pct, streak)}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">
-                  <Zap className="size-3" /> +{todayXp} vandaag
-                </span>
                 <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold", streak > 0 ? "bg-chart-2/20 text-chart-2" : "bg-muted text-muted-foreground")}>
                   <Flame className="size-3" /> {streak} {streak === 1 ? "dag" : "dagen"} streak
                 </span>
@@ -91,13 +70,54 @@ export function TodayScreen() {
               </div>
             </div>
           </div>
-          <button type="button" onClick={() => setRewards(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-primary/10 px-3 py-2 text-left text-sm">
-            <span className="flex shrink-0 items-center gap-2 font-semibold"><Gift className="size-4 text-primary" /> Beloningen</span>
-            <span className="ml-2 truncate text-right text-xs text-muted-foreground">{nextReward ? `nog ${Math.max(0, xpForLevel(nextReward.level) - xp).toLocaleString("nl-BE")} XP` : "alles ontgrendeld"}</span>
-          </button>
         </Card>
       </Section>
-      <RewardsDrawer open={rewards} onClose={() => setRewards(false)} />
+
+      {/* Voedingsschema van vandaag */}
+      <Section title="Voedingsschema" action={plan && plan.total > 0 ? <span className="text-xs font-semibold tabular-nums text-primary">{plan.done}/{plan.total} afgevinkt</span> : undefined}>
+        <Card className="overflow-hidden">
+          {plan && plan.total > 0 ? (
+            <>
+              <button type="button" onClick={() => go("voeding")} className="flex w-full items-center gap-3 p-3.5 pb-2 text-left active:bg-accent/50">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{plan.menu.name}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {Math.round(menuTotals(plan.menu.items.filter((i) => ticked.has(i.id))).kcal).toLocaleString("nl-BE")} / {Math.round(menuTotals(plan.menu.items).kcal).toLocaleString("nl-BE")} kcal gegeten
+                  </p>
+                </div>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </button>
+              <div className="mx-3.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${plan.pct}%` }} />
+              </div>
+              {nextItems.length > 0 ? (
+                <ul className="px-2 pb-2 pt-1.5">
+                  {nextItems.map((i) => (
+                    <li key={i.id}>
+                      <button type="button" role="checkbox" aria-checked={false} onClick={() => state.togglePlanItem(today, i)} className="flex w-full items-center gap-3 rounded-xl px-1.5 py-2 text-left active:bg-accent/50">
+                        <span className="size-6 shrink-0 rounded-full border-2 border-muted-foreground/40" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.name}</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{i.grams} g</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="flex items-center gap-2 p-3.5 text-sm font-semibold text-primary"><Check className="size-4" strokeWidth={3} /> Alles van vandaag afgevinkt</p>
+              )}
+            </>
+          ) : (
+            <button type="button" onClick={() => go("voeding")} className="flex w-full items-center gap-3 p-3.5 text-left active:bg-accent/50">
+              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/15 text-xl" aria-hidden>📋</div>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Geen menu voor vandaag</p>
+                <p className="text-xs text-muted-foreground">Maak je voedingsschema onder Voeding › Schema. Je dagdoelen volgen dan het menu.</p>
+              </div>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+          )}
+        </Card>
+      </Section>
 
       {/* Diertje */}
       <Section title="Je diertje">
@@ -125,7 +145,7 @@ export function TodayScreen() {
                 <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary/15 text-3xl" aria-hidden>🥚</div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">Adopteer een diertje</p>
-                  <p className="text-xs text-muted-foreground">Verdien coins met XP en levels en laat het groot worden.</p>
+                  <p className="text-xs text-muted-foreground">Verdien coins met je schema en trainingen en laat het groot worden.</p>
                 </div>
               </>
             )}
@@ -139,10 +159,7 @@ export function TodayScreen() {
       <PetDrawer open={petOpen} onClose={() => setPetOpen(false)} />
 
       {/* Dagdoelen */}
-      <Section
-        title={`Dagdoelen ${doneCount}/${goals.length}`}
-        action={<span className="text-xs text-muted-foreground">{motivation(pct, streak)}</span>}
-      >
+      <Section title={`Dagdoelen ${doneCount}/${goals.length}`}>
         <Card className="divide-y divide-border">
           {goals.map((g, i) => (
             <motion.button
@@ -184,31 +201,6 @@ export function TodayScreen() {
         </div>
       </Section>
 
-      {/* Uitdaging */}
-      <Section title="Uitdaging van vandaag">
-        <Card className={cn("relative overflow-hidden p-4", challenge.done && "border-primary/50")}>
-          <div className="pointer-events-none absolute -right-10 -bottom-10 size-32 rounded-full bg-chart-3/20 blur-2xl" />
-          <div className="flex items-start gap-3">
-            <div className={cn("grid size-11 shrink-0 place-items-center rounded-2xl", challenge.done ? "bg-primary text-primary-foreground" : "bg-chart-3/20 text-chart-3")}>
-              {challenge.done ? <Trophy className="size-5" /> : <Target className="size-5" />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-bold">{challenge.challenge.title}</p>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-bold">+{challenge.challenge.xp} XP</span>
-              </div>
-              <p className="text-sm text-muted-foreground">{challenge.challenge.desc}</p>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
-                <div className={cn("h-full rounded-full transition-[width] duration-700", challenge.done ? "bg-primary" : "bg-chart-3")} style={{ width: `${Math.min(100, (challenge.progress / challenge.challenge.target) * 100)}%` }} />
-              </div>
-              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-                {challenge.done ? "Gehaald!" : `${Math.round(challenge.progress).toLocaleString("nl-BE")} / ${challenge.challenge.target.toLocaleString("nl-BE")}`}
-              </p>
-            </div>
-          </div>
-        </Card>
-      </Section>
-
       {/* Snelle acties */}
       <Section title="Snel starten">
         <div className="grid grid-cols-3 gap-2">
@@ -241,10 +233,6 @@ export function TodayScreen() {
         <Card className="p-3">
           <WeeklyBars data={week} />
         </Card>
-      </Section>
-
-      <Section title="Klassement">
-        <LeaderboardCard />
       </Section>
     </div>
   );

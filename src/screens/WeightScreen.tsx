@@ -83,7 +83,7 @@ export function WeightScreen() {
             )}
             <Button size="lg" className={cn("flex-1", saved && "bg-primary/80")} onClick={save}>
               {saved ? <Check className="size-5" /> : <Scale className="size-5" />}
-              {saved ? "Opgeslagen" : existing ? "Meting bijwerken" : "Opslaan (+25 XP)"}
+              {saved ? "Opgeslagen" : existing ? "Meting bijwerken" : "Opslaan"}
             </Button>
           </div>
         </Card>

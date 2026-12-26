@@ -121,3 +121,12 @@
 - [x] Meer supermarktproducten ophalen, dubbels en onvolledige producten eruit
 - [x] Zoeken snel houden met de grotere lijst (laden, bundelgrootte)
 - [x] Testen en commit
+
+## Voedingsschema's per maand en jaar, XP en levels eruit (2026-12-26)
+- [x] Datamodel: dagmenu's, maandschema (menu per weekdag + afwijkende dagen), afvinken = in je voedingslog
+- [x] Dagdoelen (kcal, eiwit, koolhydraten, vet) volgen uit het menu dat die dag in het schema staat
+- [x] Schema-scherm: Dag, Week, Maand, Jaar en Menu's; maand kopiëren naar andere maanden of het hele jaar
+- [x] Afvinklijst van vandaag op Voeding en een kaart op Vandaag
+- [x] XP, levels, levelbeloningen, uitdaging van de dag en klassement verwijderen
+- [x] Coins voor het diertje voortaan uit afvinken, perfecte dagen en trainingen (bestaand saldo en gekochte items blijven)
+- [x] Getest op gsm-formaat (menu maken, maand en jaar plannen, afvinken, doelen volgen het menu, overgang coins), typecheck en build, lokale commit (nog niet live)

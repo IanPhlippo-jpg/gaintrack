@@ -50,6 +50,38 @@ export interface FoodEntry {
   carbs: number;
   fat: number;
   at: number;
+  /** afgevinkt uit het voedingsschema (id van het menu-item) */
+  planItemId?: string;
+}
+
+/* ---------------- Voedingsschema ---------------- */
+
+/** Eén vast onderdeel van een dagmenu, met de waarden voor die hoeveelheid */
+export interface PlanItem {
+  id: string;
+  meal: MealType;
+  foodId: string;
+  name: string;
+  grams: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/** Een dagmenu (bv. "Trainingsdag", "Rustdag"): wat je die dag eet */
+export interface DayMenu {
+  id: string;
+  name: string;
+  items: PlanItem[];
+}
+
+/** Schema van één maand: een menu per weekdag, plus afwijkende dagen */
+export interface MonthPlan {
+  /** menu-id per weekdag, index 0 = zondag ... 6 = zaterdag; null = geen menu */
+  weekdays: (string | null)[];
+  /** afwijking per datum (YYYY-MM-DD); null = die dag geen menu */
+  days: Record<string, string | null>;
 }
 
 export interface Exercise {
@@ -135,7 +167,7 @@ export interface Profile {
   programId?: string;
 }
 
-/** Gekozen beloningen (zie lib/unlocks.ts) */
+/** Gekozen profielitems uit de winkel (zie lib/unlocks.ts) */
 export interface Cosmetics {
   frame?: string;
   accent?: string;
@@ -154,31 +186,4 @@ export interface Settings {
   haptics: boolean;
   /** melding na de rusttijd als de app op de achtergrond staat (web push) */
   pushEnabled?: boolean;
-}
-
-export interface XpEvent {
-  id: string;
-  day: string;
-  amount: number;
-  reason: string;
-  at: number;
-}
-
-export type ChallengeType =
-  | "protein_plus"
-  | "all_meals"
-  | "water_plus"
-  | "sets"
-  | "volume"
-  | "weigh"
-  | "workout_early"
-  | "kcal_exact";
-
-export interface Challenge {
-  day: string;
-  type: ChallengeType;
-  title: string;
-  desc: string;
-  target: number;
-  xp: number;
 }

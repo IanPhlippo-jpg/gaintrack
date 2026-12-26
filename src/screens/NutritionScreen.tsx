@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Droplets, Plus, Search, Star, Trash2, ChevronRight, Minus, ScanBarcode, Loader2, Globe, ChefHat, Pencil } from "lucide-react";
+import { Droplets, Plus, Search, Star, Trash2, ChevronRight, Minus, ScanBarcode, Loader2, Globe, ChefHat, Pencil, CalendarDays, Check } from "lucide-react";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { lookupBarcode, searchCooldownLeft, searchProducts } from "@/lib/openfoodfacts";
 import { RecipeBuilder } from "@/screens/RecipeBuilder";
@@ -18,6 +18,8 @@ import { allFoods, dayNutrition, foodSearchText, normText } from "@/lib/stats";
 import { loadOffFoods, useOffFoods } from "@/data/foods-off";
 import { dayKey, fmtDay, fromKey, lastNDays, todayKey } from "@/lib/date";
 import { cn, round } from "@/lib/utils";
+import { goalsForDay } from "@/lib/mealplan";
+import { MealPlanDrawer, PlanDayCard } from "@/screens/MealPlan";
 
 type PickerTab = "alles" | "favoriet" | "recent" | "eigen";
 
@@ -26,29 +28,46 @@ export function NutritionScreen() {
   const [day, setDay] = React.useState(todayKey());
   const [pickerMeal, setPickerMeal] = React.useState<MealType | null>(null);
   const [editing, setEditing] = React.useState<FoodEntry | null>(null);
+  const [planOpen, setPlanOpen] = React.useState(false);
   const n = dayNutrition(state, day);
-  const g = state.goals;
+  const g = goalsForDay(state, day);
   const water = state.water[day] ?? 0;
 
   const markers = React.useMemo(() => {
     const m: Record<string, "done" | "partial" | "none"> = {};
     for (const d of lastNDays(60)) {
       const dn = dayNutrition(state, d);
-      m[d] = dn.kcal === 0 ? "none" : Math.abs(dn.kcal - g.kcal) <= g.kcal * 0.1 && dn.protein >= g.protein ? "done" : "partial";
+      const dg = goalsForDay(state, d);
+      m[d] = dn.kcal === 0 ? "none" : Math.abs(dn.kcal - dg.kcal) <= dg.kcal * 0.1 && dn.protein >= dg.protein ? "done" : "partial";
     }
     return m;
-  }, [state, g.kcal, g.protein]);
+  }, [state]);
 
   const entriesByMeal = (meal: MealType) => n.entries.filter((e) => e.meal === meal);
 
   return (
     <div className="short:grid short:grid-cols-2 short:items-start short:gap-x-2">
-      <PageHeader title="Voeding" subtitle={fmtDay(day)} className="short:col-span-2" />
+      <PageHeader
+        title="Voeding"
+        subtitle={fmtDay(day)}
+        className="short:col-span-2"
+        right={
+          <Button variant="secondary" className="h-11 rounded-full px-3.5" onClick={() => setPlanOpen(true)}>
+            <CalendarDays className="size-4" /> Schema
+          </Button>
+        }
+      />
       <Section className="short:col-span-2">
         <WeeklyDatePicker date={fromKey(day)} setDate={(d) => setDay(dayKey(d))} markers={markers} />
       </Section>
 
+      <Section title="Voedingsschema" className="short:col-span-2">
+        <PlanDayCard day={day} onOpenPlan={() => setPlanOpen(true)} />
+      </Section>
+      <MealPlanDrawer open={planOpen} onClose={() => setPlanOpen(false)} startDay={day} />
+
       <Section>
+        {g.fromPlan && <p className="mb-2 text-xs text-muted-foreground">De doelen van deze dag komen uit je voedingsschema.</p>}
         <MacroTrackerCard
           currentCalories={n.kcal}
           goalCalories={g.kcal}
@@ -111,7 +130,7 @@ export function NutritionScreen() {
                     <li key={e.id}>
                       <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left active:bg-accent/50">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{e.name}</p>
+                          <p className="truncate text-sm font-medium">{e.planItemId && <Check className="mr-1 inline size-3.5 text-primary" strokeWidth={3} aria-label="Uit je schema" />}{e.name}</p>
                           <p className="text-xs text-muted-foreground">
                             {e.grams} g · E {e.protein} · K {e.carbs} · V {e.fat}
                           </p>
@@ -134,7 +153,8 @@ export function NutritionScreen() {
   );
 }
 
-function FoodPicker({ meal, day, onClose }: { meal: MealType | null; day: string; onClose: () => void }) {
+/** Voedingsmiddel kiezen. Zonder onPick wordt het meteen gelogd; met onPick (voedingsschema) geeft het de keuze terug. */
+export function FoodPicker({ meal, day, onClose, onPick }: { meal: MealType | null; day: string; onClose: () => void; onPick?: (food: Food, grams: number) => void }) {
   const state = useStore();
   const [q, setQ] = React.useState("");
   const [tab, setTab] = React.useState<PickerTab>("alles");
@@ -235,7 +255,8 @@ function FoodPicker({ meal, day, onClose }: { meal: MealType | null; day: string
   };
   const add = () => {
     if (!meal || !selected) return;
-    state.logFood(day, meal, selected, grams);
+    if (onPick) onPick(selected, grams);
+    else state.logFood(day, meal, selected, grams);
     onClose();
   };
 
@@ -249,8 +270,8 @@ function FoodPicker({ meal, day, onClose }: { meal: MealType | null; day: string
             <p className="mb-2 text-sm font-semibold">Hoeveelheid</p>
             <NumberStepper value={grams} onChange={setGrams} step={5} min={1} max={5000} unit="g" size="lg" />
             <div className="mt-2 flex flex-wrap gap-2">
-              {[{ l: selected.portionLabel ?? `${selected.portion} g`, v: selected.portion }, { l: "50 g", v: 50 }, { l: "100 g", v: 100 }, { l: "150 g", v: 150 }, { l: "200 g", v: 200 }].map((p) => (
-                <button key={p.l} type="button" onClick={() => setGrams(p.v)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", grams === p.v ? "border-primary bg-primary/10 text-primary" : "bg-card")}>
+              {[{ l: selected.portionLabel ?? `${selected.portion} g`, v: selected.portion }, { l: "50 g", v: 50 }, { l: "100 g", v: 100 }, { l: "150 g", v: 150 }, { l: "200 g", v: 200 }].map((p, i) => (
+                <button key={i} type="button" onClick={() => setGrams(p.v)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", grams === p.v ? "border-primary bg-primary/10 text-primary" : "bg-card")}>
                   {p.l}
                 </button>
               ))}
@@ -274,7 +295,7 @@ function FoodPicker({ meal, day, onClose }: { meal: MealType | null; day: string
               Terug
             </Button>
             <Button size="lg" className="flex-1" onClick={add}>
-              Toevoegen (+10 XP)
+              Toevoegen
             </Button>
           </div>
         </div>

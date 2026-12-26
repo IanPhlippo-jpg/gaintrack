@@ -1,22 +1,19 @@
 import * as React from "react";
 import { useStore, type AppState } from "@/store/useStore";
-import { challengeStatus, currentStreak, dailyGoals, dayNutrition, longestStreak, totalXp } from "@/lib/stats";
-import { ACHIEVEMENTS, levelFromXp } from "@/lib/gamification";
-import { lastNDays, todayKey, weekStartKey, shiftKey } from "@/lib/date";
-import { hasPerk, unlocksForLevel } from "@/lib/unlocks";
-import { levelCoins } from "@/lib/shop";
-import { levelTitle } from "@/lib/gamification";
+import { currentStreak, dailyGoals, dayNutrition, longestStreak } from "@/lib/stats";
+import { ACHIEVEMENTS } from "@/lib/gamification";
+import { lastNDays, todayKey } from "@/lib/date";
 import { workoutVolume } from "@/lib/calc";
+import { dayPlanProgress, goalsForDay } from "@/lib/mealplan";
 
 /** Voortgang (0..1) per badge, voor de ring rond vergrendelde badges */
 export function achievementProgress(s: AppState): Record<string, number> {
-  const xp = totalXp(s);
-  const level = levelFromXp(xp);
   const streak = Math.max(currentStreak(s), longestStreak(s));
   const prs = s.workouts.reduce((a, w) => a + (w.prs?.length ?? 0), 0);
   const maxVolume = s.workouts.reduce((a, w) => Math.max(a, workoutVolume(w)), 0);
   const last7 = lastNDays(7);
-  const proteinRun = last7.filter((d) => dayNutrition(s, d).protein >= s.goals.protein).length;
+  const proteinRun = last7.filter((d) => dayNutrition(s, d).protein >= goalsForDay(s, d).protein).length;
+  const planRun = last7.filter((d) => { const p = dayPlanProgress(s, d); return !!p && p.total > 0 && p.done === p.total; }).length;
   const weighRun = lastNDays(14).filter((d) => s.weights.some((w) => w.day === d)).length;
   const f = (v: number, t: number) => Math.min(1, v / t);
   return {
@@ -34,48 +31,27 @@ export function achievementProgress(s: AppState): Record<string, number> {
     "volume-10t": f(maxVolume, 10000),
     "protein-7": f(proteinRun, 7),
     "weigh-14": f(weighRun, 14),
-    "level-5": f(level, 5),
-    "level-10": f(level, 10),
-    "challenges-10": f(Object.keys(s.challengesDone).length, 10),
+    "plan-week": f(planRun, 7),
     "meals-100": f(s.foodLog.length, 100),
   };
 }
 
 /**
- * Bewaakt na elke wijziging: perfecte dag, dagelijkse uitdaging en badges.
+ * Bewaakt na elke wijziging: perfecte dag en badges.
  * De store-acties zijn idempotent, dus dit mag vaak draaien.
  */
 export function useGoalEngine() {
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let prevLevel: number | null = null;
     const run = () => {
       const s = useStore.getState();
       if (!s.onboarded) return;
       const today = todayKey();
 
-      // Nieuw level: vieren en de ontgrendelde beloning tonen.
-      const level = levelFromXp(totalXp(s));
-      if (prevLevel !== null && level > prevLevel) {
-        const got = unlocksForLevel(level);
-        s.celebrate({ title: `Level ${level}: ${levelTitle(level)}!`, subtitle: `+${levelCoins(level)} coins${got.length ? ` · Ontgrendeld: ${got.map((u) => `${u.icon} ${u.name}`).join(", ")}` : ""}` });
-      }
-      prevLevel = level;
-
-      // Weekbonus (voordeel vanaf level 12): 5 perfecte dagen in de huidige week.
-      if (hasPerk(totalXp(s), "perk-week-bonus")) {
-        const monday = weekStartKey(today);
-        const perfect = Array.from({ length: 7 }, (_, i) => shiftKey(monday, i)).filter((d) => s.perfectDays[d]).length;
-        if (perfect >= 5 && !s.weekBonuses[monday]) s.markWeekBonus(monday, 250);
-      }
-
       // perfecte dag
       if (!s.perfectDays[today] && dailyGoals(s, today).every((g) => g.done)) {
         s.markPerfectDay(today, currentStreak(s) + 1);
       }
-      // uitdaging
-      const ch = challengeStatus(s, today);
-      if (ch.done && !s.challengesDone[today]) s.markChallengeDone(ch.challenge);
 
       // badges
       const progress = achievementProgress(useStore.getState());

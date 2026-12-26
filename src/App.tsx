@@ -15,10 +15,7 @@ import { StatsScreen } from "@/screens/StatsScreen";
 import { Onboarding } from "@/screens/Onboarding";
 import { ProfileDrawer } from "@/screens/ProfileDrawer";
 import { AccountGate } from "@/screens/LockScreen";
-import { useScoreSync } from "@/screens/Leaderboard";
 import { ACCENTS, cosmeticAllowed } from "@/lib/unlocks";
-import { levelFromXp } from "@/lib/gamification";
-import { totalXp } from "@/lib/stats";
 import { hasPendingLog, setPendingLog } from "@/lib/push";
 
 // Geopend via een rustmelding (?log=<oefening>.<set>): één keer bij het opstarten lezen en de link opkuisen.
@@ -61,14 +58,12 @@ function Shell() {
   const [profileOpen, setProfileOpen] = React.useState(false);
   const short = useShort();
   useGoalEngine();
-  useScoreSync();
-  // Ontgrendelde accentkleur toepassen op de hele app.
+  // Gekochte accentkleur toepassen op de hele app.
   const accent = useStore((s) => s.cosmetics.accent);
-  const level = useStore((s) => levelFromXp(totalXp(s)));
   const owned = useStore((s) => s.purchases);
   React.useEffect(() => {
     const el = document.documentElement;
-    const a = accent && cosmeticAllowed("accent", accent, level, owned) ? ACCENTS[accent] : null;
+    const a = accent && cosmeticAllowed("accent", accent, owned) ? ACCENTS[accent] : null;
     for (const v of ["--primary", "--ring", "--chart-1", "--brand", "--primary-foreground"]) el.style.removeProperty(v);
     if (a) {
       el.style.setProperty("--primary", a.primary);
@@ -77,7 +72,7 @@ function Shell() {
       el.style.setProperty("--brand", a.primary);
       el.style.setProperty("--primary-foreground", a.foreground);
     }
-  }, [accent, level, owned]);
+  }, [accent, owned]);
 
   // Tik op een rustmelding terwijl de app al open staat: de service worker stuurt de link door.
   React.useEffect(() => {

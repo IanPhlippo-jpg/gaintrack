@@ -1,13 +1,12 @@
-import { hasPerk } from "@/lib/unlocks";
 import type { AppState } from "@/store/useStore";
-import type { Challenge, Exercise, SetLog, Workout } from "@/store/types";
+import type { Exercise, SetLog, Workout } from "@/store/types";
 import { SEED_EXERCISES } from "@/data/exercises";
 import { SEED_FOODS } from "@/data/foods";
 import { offFoods } from "@/data/foods-off";
-import { lastNDays, shiftKey, todayKey, weekdayOf, daysBetween } from "./date";
+import { lastNDays, shiftKey, todayKey, weekdayOf } from "./date";
 import { bestSet, e1rm, workoutSets, workoutVolume } from "./calc";
-import { challengeForDay } from "./gamification";
 import { coinsEarned } from "./shop";
+import { goalsForDay } from "./mealplan";
 
 export const allExercises = (s: Pick<AppState, "customExercises">): Exercise[] => [...s.customExercises, ...SEED_EXERCISES];
 export const exerciseById = (s: Pick<AppState, "customExercises">, id: string) => allExercises(s).find((e) => e.id === id);
@@ -34,20 +33,18 @@ export function dayNutrition(s: Pick<AppState, "foodLog">, day: string): DayNutr
   );
 }
 
-export const totalXp = (s: Pick<AppState, "xpEvents">) => s.xpEvents.reduce((a, e) => a + e.amount, 0);
 /** Coins die je nu kunt uitgeven. */
-export const coinBalance = (s: Pick<AppState, "xpEvents" | "coinsSpent">) => Math.max(0, coinsEarned(totalXp(s)) - (s.coinsSpent ?? 0));
-export const xpOnDay = (s: Pick<AppState, "xpEvents">, day: string) => s.xpEvents.filter((e) => e.day === day).reduce((a, e) => a + e.amount, 0);
+export const coinBalance = (s: Parameters<typeof coinsEarned>[0] & Pick<AppState, "coinsSpent">) => Math.max(0, coinsEarned(s) - (s.coinsSpent ?? 0));
 
 export const workoutsOnDay = (s: Pick<AppState, "workouts">, day: string) => s.workouts.filter((w) => w.day === day);
 export const routinesForDay = (s: Pick<AppState, "routines">, day: string) => s.routines.filter((r) => r.days.includes(weekdayOf(day)));
 
 export interface DailyGoal { id: string; label: string; value: number; target: number; unit: string; done: boolean; pct: number; icon: string; hint: string }
 
-/** De dagdoelen die samen een "perfecte dag" vormen */
+/** De dagdoelen die samen een "perfecte dag" vormen. Kcal en macro's komen uit het voedingsschema van die dag. */
 export function dailyGoals(s: AppState, day: string): DailyGoal[] {
   const n = dayNutrition(s, day);
-  const g = s.goals;
+  const g = goalsForDay(s, day);
   const water = s.water[day] ?? 0;
   const weighed = s.weights.some((w) => w.day === day);
   const workouts = workoutsOnDay(s, day);
@@ -55,16 +52,17 @@ export function dailyGoals(s: AppState, day: string): DailyGoal[] {
   const restDay = planned.length === 0;
 
   const kcalOk = n.kcal > 0 && Math.abs(n.kcal - g.kcal) <= g.kcal * 0.07;
+  const plan = g.fromPlan ? " (schema)" : "";
   const goals: DailyGoal[] = [
     {
       id: "kcal", label: "Calorieën", value: n.kcal, target: g.kcal, unit: "kcal", icon: "🔥",
       done: kcalOk, pct: Math.min(100, (n.kcal / g.kcal) * 100),
-      hint: n.kcal === 0 ? "Nog niets gelogd" : kcalOk ? "Binnen 7% van je doel" : n.kcal < g.kcal ? `Nog ${Math.round(g.kcal - n.kcal)} kcal te gaan` : `${Math.round(n.kcal - g.kcal)} kcal boven doel`,
+      hint: n.kcal === 0 ? `Nog niets gelogd${plan}` : kcalOk ? "Binnen 7% van je doel" : n.kcal < g.kcal ? `Nog ${Math.round(g.kcal - n.kcal)} kcal te gaan` : `${Math.round(n.kcal - g.kcal)} kcal boven doel`,
     },
     {
       id: "protein", label: "Eiwit", value: n.protein, target: g.protein, unit: "g", icon: "🥩",
-      done: n.protein >= g.protein, pct: Math.min(100, (n.protein / g.protein) * 100),
-      hint: n.protein >= g.protein ? "Eiwitdoel gehaald" : `Nog ${Math.round(g.protein - n.protein)} g eiwit`,
+      done: n.protein >= g.protein - 0.5, pct: Math.min(100, (n.protein / g.protein) * 100),
+      hint: n.protein >= g.protein - 0.5 ? `Eiwitdoel gehaald${plan}` : `Nog ${Math.round(g.protein - n.protein)} g eiwit${plan}`,
     },
     {
       id: "water", label: "Water", value: water / 1000, target: g.waterMl / 1000, unit: "l", icon: "💧",
@@ -90,22 +88,10 @@ export const isPerfectDay = (s: AppState, day: string) => dailyGoals(s, day).eve
 export function currentStreak(s: AppState): number {
   const today = todayKey();
   let day = s.perfectDays[today] || isPerfectDay(s, today) ? today : shiftKey(today, -1);
-  // Voordeel "Streak-schild" (level 5+): een gemiste dag per 7 dagen telt niet als onderbreking.
-  const shield = hasPerk(totalXp(s), "perk-streak-shield");
   let streak = 0;
-  let lastShield: string | null = null;
-  for (;;) {
-    if (s.perfectDays[day]) {
-      streak++;
-      day = shiftKey(day, -1);
-      continue;
-    }
-    if (shield && streak > 0 && day !== today && (!lastShield || daysBetween(day, lastShield) >= 7) && s.perfectDays[shiftKey(day, -1)]) {
-      lastShield = day;
-      day = shiftKey(day, -1);
-      continue;
-    }
-    break;
+  while (s.perfectDays[day]) {
+    streak++;
+    day = shiftKey(day, -1);
   }
   return streak;
 }
@@ -167,39 +153,11 @@ export function weeklyVolume(s: Pick<AppState, "workouts">, weeks = 8) {
   return out;
 }
 
-export function challengeStatus(s: AppState, day: string): { challenge: Challenge; progress: number; done: boolean } {
-  const planned = routinesForDay(s, day).length > 0;
-  const stored = s.challengesDone[day];
-  const challenge = stored ?? challengeForDay(day, planned);
-  if (stored) return { challenge, progress: challenge.target, done: true };
-  const n = dayNutrition(s, day);
-  const workouts = workoutsOnDay(s, day);
-  let progress = 0;
-  switch (challenge.type) {
-    case "protein_plus": progress = Math.max(0, n.protein - s.goals.protein); break;
-    case "all_meals": progress = new Set(n.entries.map((e) => e.meal)).size; break;
-    case "water_plus": progress = s.water[day] ?? 0; break;
-    case "sets": progress = workouts.reduce((a, w) => a + workoutSets(w), 0) + (s.activeWorkout?.day === day ? workoutSets(s.activeWorkout) : 0); break;
-    case "volume": progress = workouts.reduce((a, w) => a + workoutVolume(w), 0) + (s.activeWorkout?.day === day ? workoutVolume(s.activeWorkout) : 0); break;
-    case "weigh": {
-      const w = s.weights.find((x) => x.day === day);
-      progress = w && new Date(w.at).getHours() < challenge.target ? challenge.target : 0; break;
-    }
-    case "workout_early": {
-      const early = [...workouts, ...(s.activeWorkout?.day === day ? [s.activeWorkout] : [])].some((w) => new Date(w.startedAt).getHours() < challenge.target);
-      progress = early ? challenge.target : 0; break;
-    }
-    case "kcal_exact": {
-      const diff = Math.abs(n.kcal - s.goals.kcal);
-      progress = n.kcal > 0 && diff <= challenge.target ? challenge.target : 0; break;
-    }
-  }
-  return { challenge, progress, done: progress >= challenge.target };
-}
 
-/** Activiteit per dag voor de heatmap: xp van die dag */
+/** Activiteit per dag voor de heatmap: aantal gehaalde dagdoelen (enkel op dagen waarop je iets registreerde) */
 export function activityHeatmap(s: AppState, days = 365) {
-  return lastNDays(days).map((day) => ({ day, value: xpOnDay(s, day), perfect: !!s.perfectDays[day] }));
+  const active = new Set<string>([...s.foodLog.map((e) => e.day), ...s.weights.map((w) => w.day), ...s.workouts.map((w) => w.day), ...Object.keys(s.water).filter((d) => s.water[d] > 0)]);
+  return lastNDays(days).map((day) => ({ day, value: active.has(day) ? dailyGoals(s, day).filter((g) => g.done).length : 0, perfect: !!s.perfectDays[day] }));
 }
 
 export const workoutSummary = (w: Workout) => ({ volume: workoutVolume(w), sets: workoutSets(w), exercises: w.exercises.length });

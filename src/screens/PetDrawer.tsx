@@ -11,9 +11,23 @@ import { Input } from "@/components/ui/input";
 import { PetAvatar, PetScene } from "@/components/pet/PetAvatar";
 import { useStore } from "@/store/useStore";
 import { coinBalance } from "@/lib/stats";
-import { moodOf, petNeed, petNow, PET_COLORS, SHOP, stageOf, isConsumable, type Pet, type PetStat, type ShopCat, type ShopItem } from "@/lib/shop";
-import { useChooseCosmetic } from "@/screens/RewardsDrawer";
+import { COIN_RATES, moodOf, petNeed, petNow, PET_COLORS, SHOP, stageOf, isConsumable, type Pet, type PetStat, type ShopCat, type ShopItem } from "@/lib/shop";
+import { useAccount } from "@/screens/LockScreen";
+import type { UnlockKind } from "@/lib/unlocks";
 import { cn } from "@/lib/utils";
+
+/** Kiest een profielitem; ring en titel gaan ook naar het accountregister (zichtbaar op het inlogscherm). */
+export function useChooseCosmetic() {
+  const setCosmetics = useStore((s) => s.setCosmetics);
+  const { account, registry, update } = useAccount();
+  return async (kind: UnlockKind, value: string | undefined) => {
+    setCosmetics({ [kind]: value });
+    if ((kind === "frame" || kind === "title") && account) {
+      const { updateAccount } = await import("@/lib/accounts");
+      update(await updateAccount(registry, account.id, { [kind]: value }));
+    }
+  };
+}
 
 /** Herrekent elke minuut zodat honger en humeur live meezakken. */
 export function useNow(ms = 60_000) {
@@ -75,7 +89,7 @@ function Adopt() {
       <PetScene pet={preview} mood="blij" className="py-4" />
       <div>
         <p className="text-sm font-semibold">Geef je diertje een naam</p>
-        <p className="mb-2 text-xs text-muted-foreground">Het groeit van baby tot volwassen als je het eten en verzorging geeft. Dat koop je met de coins die je verdient met XP en levels.</p>
+        <p className="mb-2 text-xs text-muted-foreground">Het groeit van baby tot volwassen als je het eten en verzorging geeft. Dat koop je met coins: die verdien je door je voedingsschema af te vinken, perfecte dagen te halen en te trainen.</p>
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={16} aria-label="Naam van je diertje" />
       </div>
       <Button size="lg" className="w-full" onClick={() => adopt(name)} disabled={!name.trim()}>
@@ -261,13 +275,13 @@ function PetHome({ pet }: { pet: Pet }) {
           ))}
         </div>
       </div>
-      {tab === "profiel" && <p className="-mt-1 text-xs text-muted-foreground">Ringen en titels zien de anderen in het klassement. Accentkleuren en confetti zie jij in de app.</p>}
+      {tab === "profiel" && <p className="-mt-1 text-xs text-muted-foreground">Ring en titel staan bij je naam op het inlogscherm. Accentkleuren en confetti zie je in de hele app.</p>}
       <div className="grid grid-cols-2 gap-2.5">
         {SHOP.filter((i) => i.cat === tab).map((i) => (
           <ItemCard key={i.id} item={i} pet={pet} balance={balance} onGive={give} />
         ))}
       </div>
-      <p className="text-center text-[11px] text-muted-foreground">Je verdient 1 coin per 10 XP en bij elk nieuw level 50 × dat level. {pet.name} wordt ook blij van elke training die je afwerkt.</p>
+      <p className="text-center text-[11px] text-muted-foreground">Je verdient {COIN_RATES.planItem} coins per afgevinkt item uit je voedingsschema, {COIN_RATES.perfectDay} per perfecte dag, {COIN_RATES.workout} per training en {COIN_RATES.weighIn} per weging. {pet.name} wordt ook blij van elke training die je afwerkt.</p>
     </div>
   );
 }

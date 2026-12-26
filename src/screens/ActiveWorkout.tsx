@@ -13,7 +13,7 @@ import { useStore } from "@/store/useStore";
 import type { Workout } from "@/store/types";
 import { exerciseById, lastPerformance, personalRecords } from "@/lib/stats";
 import { durationMin, e1rm, workoutSets, workoutVolume } from "@/lib/calc";
-import { XP } from "@/lib/gamification";
+import { COIN_RATES } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import { cancelRestPush, onPendingLog, scheduleRestPush, takePendingLog } from "@/lib/push";
@@ -324,14 +324,13 @@ export function WorkoutSummary({ workout, onClose }: { workout: Workout | null; 
   if (!workout) return <Drawer open={false} onOpenChange={() => {}}>{null}</Drawer>;
   const sets = workoutSets(workout);
   const volume = workoutVolume(workout);
-  const xp = XP.workout + sets * XP.set + (workout.prs?.length ?? 0) * XP.pr;
   return (
     <Drawer open={!!workout} onOpenChange={(o) => !o && onClose()} title="Training afgewerkt!" description={`${workout.name} · ${durationMin(workout)} min`}>
       <div className="space-y-4">
         <div className="rounded-3xl bg-primary p-5 text-center text-primary-foreground">
-          <p className="text-xs font-bold uppercase tracking-wide opacity-80">Verdiend</p>
+          <p className="text-xs font-bold uppercase tracking-wide opacity-80">Verdiend voor je diertje</p>
           <p className="text-5xl font-extrabold tracking-tight">
-            +<CountUp to={xp} duration={1.2} /> XP
+            +<CountUp to={COIN_RATES.workout} duration={1.2} /> coins
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">

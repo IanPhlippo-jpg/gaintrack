@@ -41,7 +41,7 @@ export interface CalendarHeatmapProps {
   streaks?: { current: number; longest: number };
 }
 
-export function CalendarHeatmap({ className, data, cell = 13, label = "XP", streaks }: CalendarHeatmapProps) {
+export function CalendarHeatmap({ className, data, cell = 13, label = "doelen", streaks }: CalendarHeatmapProps) {
   const [wrapRef, width] = useElementWidth<HTMLDivElement>();
   const [hovered, setHovered] = React.useState<CalendarDay | null>(null);
 
@@ -104,7 +104,7 @@ export function CalendarHeatmap({ className, data, cell = 13, label = "XP", stre
       <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <p className="text-[13px] font-semibold text-foreground">
-            {total.toLocaleString("nl-BE")} {label} · {activeDays} actieve dagen
+            {total.toLocaleString("nl-BE")} {label} gehaald · {activeDays} {activeDays === 1 ? "actieve dag" : "actieve dagen"}
           </p>
           {streaks && (
             <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">

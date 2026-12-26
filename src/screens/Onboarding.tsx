@@ -241,7 +241,7 @@ export function Onboarding() {
             </div>
             <div className="flex items-center gap-2 rounded-2xl bg-primary/10 p-3 text-sm">
               <Flame className="size-4 shrink-0 text-primary" />
-              <span>Elke dag dat je alle doelen haalt telt voor je streak en levert bonus-XP op.</span>
+              <span>Elke dag dat je alle doelen haalt telt voor je streak. Onder Voeding maak je daarna je voedingsschema per maand.</span>
             </div>
           </div>
         );
