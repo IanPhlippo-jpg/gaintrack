@@ -133,7 +133,13 @@
 
 ## Diertje eruit (2026-12-26)
 - [x] Diertje, zijn tekening en de winkeltabs eten, verzorging, accessoires en stijl verwijderen
-- [x] Coins en profielwinkel (ringen, accentkleuren, titels, confetti) behouden in een eigen Winkel-scherm
+- [x] Coins en profielwinkel (ringen, accentkleuren, titels, confetti) behouden in een eigen Winkel-scherm (later vervangen: munten ook weg)
 - [x] Coins die aan diertje-spullen uitgegeven zijn teruggeven bij de overgang
 - [x] Teksten op Vandaag, training-samenvatting en README aanpassen
+- [x] Typecheck, build, testen, commit en live zetten
+
+## Munten eruit (2026-12-26)
+- [x] Coins, saldo, verdienregels en kopen verwijderen (Vandaag, training, vieringen, opslag)
+- [x] Ringen, accentkleuren, titels en confetti vrij te kiezen in een scherm "Jouw stijl"
+- [x] README aanpassen
 - [x] Typecheck, build, testen, commit en live zetten

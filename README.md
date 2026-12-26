@@ -90,12 +90,10 @@ Vink je een set af en vergrendel je je gsm (of ga je naar een andere app) terwij
 - Een web-app op de achtergrond kan geen timer laten lopen. Daarom plant de Supabase edge function `rest-push` de melding en stuurt ze via web push (VAPID). Code: `src/lib/push.ts` (app), `public/push-sw.js` (service worker), `supabase/functions/rest-push` (server), `supabase/push.sql` (tabel `push_jobs`, enkel leesbaar voor de functie).
 - Opzet (eenmalig): voer `supabase/push.sql` uit, zet de secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` en `VAPID_SUBJECT` en deploy de functie met `npx supabase functions deploy rest-push --project-ref zdiycofagksxoetewpjb --no-verify-jwt`. De geheime VAPID-sleutel staat buiten de repo; de publieke staat in `src/lib/push.ts`.
 
-## Coins en winkel
-Je verdient **coins** door je schema te volgen: 2 per afgevinkt item uit je voedingsschema, 20 per perfecte dag, 15 per afgewerkte training en 3 per weging. Coins worden afgeleid uit wat je deed (vanaf `coinsSince`), dus uit- en weer aanvinken levert niets extra op. Wat je vroeger met XP en levels verdiende, staat als startsaldo in `coinsBase`, en de profielitems die je met je level had, zijn gewoon van jou gebleven. Uitgegeven coins staan in `coinsSpent`.
+## Jouw stijl
+Op Vandaag opent **Jouw stijl** de profielitems: avatar-ringen, accentkleuren, titels en confetti. Alles is vrij te kiezen; ring en titel staan bij je naam op het inlogscherm. Code: `src/lib/unlocks.ts` (catalogus), `src/screens/StyleDrawer.tsx` (scherm).
 
-Op Vandaag opent **Winkel** de profielitems: avatar-ringen, accentkleuren, titels en confetti. Ring en titel staan bij je naam op het inlogscherm. Je koopt een item één keer (tweede tik ter bevestiging) en zet het aan of uit.
-
-Het diertje is op 26 december 2026 verwijderd. Coins die aan zijn accessoires, kleuren, achtergronden of de titel Dierenvriend uitgegeven waren, kreeg je bij de overgang terug (`PET_REFUNDS`); eten en verzorging waren al verbruikt. Code: `src/lib/shop.ts` (coins, catalogus), `src/screens/ShopDrawer.tsx` (winkel).
+Het diertje, de coins en de winkel zijn op 26 december 2026 verwijderd. Bij het laden vallen de oude velden (`pet`, `purchases`, `coinsSpent`, `coinsBase`, `coinsSince`) weg; je gekozen stijl blijft.
 
 ## Gerechten samenstellen
 In de voedingskiezer: koksmuts-icoon → **Nieuw gerecht**. Geef een naam, zoek ingrediënten uit de bibliotheek en zet per ingrediënt de hoeveelheid in gram; kies het aantal porties. De app telt kcal, eiwit, koolhydraten en vet op (totaal en per portie) en bewaart het gerecht als eigen voedingsmiddel met waarden per 100 g en "1 portie" als standaardhoeveelheid. Gerechten staan onder Eigen met een koksmuts en zijn via het potlood aan te passen.

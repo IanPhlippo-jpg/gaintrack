@@ -167,7 +167,7 @@ export interface Profile {
   programId?: string;
 }
 
-/** Gekozen profielitems uit de winkel (zie lib/unlocks.ts) */
+/** Gekozen stijl: ring, accentkleur, titel en confetti (zie lib/unlocks.ts) */
 export interface Cosmetics {
   frame?: string;
   accent?: string;

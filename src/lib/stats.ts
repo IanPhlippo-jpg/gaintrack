@@ -5,7 +5,6 @@ import { SEED_FOODS } from "@/data/foods";
 import { offFoods } from "@/data/foods-off";
 import { lastNDays, shiftKey, todayKey, weekdayOf } from "./date";
 import { bestSet, e1rm, workoutSets, workoutVolume } from "./calc";
-import { coinsEarned } from "./shop";
 import { goalsForDay } from "./mealplan";
 
 export const allExercises = (s: Pick<AppState, "customExercises">): Exercise[] => [...s.customExercises, ...SEED_EXERCISES];
@@ -33,8 +32,6 @@ export function dayNutrition(s: Pick<AppState, "foodLog">, day: string): DayNutr
   );
 }
 
-/** Coins die je nu kunt uitgeven. */
-export const coinBalance = (s: Parameters<typeof coinsEarned>[0] & Pick<AppState, "coinsSpent">) => Math.max(0, coinsEarned(s) - (s.coinsSpent ?? 0));
 
 export const workoutsOnDay = (s: Pick<AppState, "workouts">, day: string) => s.workouts.filter((w) => w.day === day);
 export const routinesForDay = (s: Pick<AppState, "routines">, day: string) => s.routines.filter((r) => r.days.includes(weekdayOf(day)));

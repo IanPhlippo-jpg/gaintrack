@@ -67,14 +67,13 @@ export function PinPad({ onDigit, onBackspace, disabled }: { onDigit: (d: string
 
 const AVATAR_SIZE = { sm: "size-9 text-sm", md: "size-12 text-lg", lg: "size-16 text-2xl", xl: "size-24 text-4xl" } as const;
 
-/** Ring rond de avatar, gekocht in de winkel (zie lib/unlocks.ts). */
+/** Ring rond de avatar, gekozen onder Jouw stijl (zie lib/unlocks.ts). */
 const FRAME_CLASS: Record<string, string> = {
   bronze: "ring-2 ring-[#C98A5A]",
   silver: "ring-2 ring-[#D8D4E6]",
   gold: "ring-2 ring-[#E8C462] shadow-[0_0_14px_rgba(232,196,98,0.7)]",
   diamond: "ring-2 ring-[#8FD3FF] shadow-[0_0_16px_rgba(143,211,255,0.8)]",
   legend: "ring-2 ring-transparent shadow-[0_0_18px_rgba(232,196,98,0.8)]",
-  // te koop in de winkel
   neon: "ring-2 ring-[#FF5CC8] shadow-[0_0_16px_rgba(0,229,255,0.85)]",
   vuur: "ring-2 ring-[#FF7A2E] shadow-[0_0_16px_rgba(255,98,46,0.85)]",
   smaragd: "ring-2 ring-[#3DDC97] shadow-[0_0_16px_rgba(61,220,151,0.75)]",

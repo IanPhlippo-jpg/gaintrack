@@ -6,10 +6,10 @@ import type {
   Cosmetics, DayMenu, MonthPlan, PlanItem,
 } from "./types";
 import { SEED_ROUTINES } from "@/data/exercises";
+import { cosmeticAllowed } from "@/lib/unlocks";
 import { todayKey } from "@/lib/date";
 import { uid, round } from "@/lib/utils";
 import { bestSet, e1rm } from "@/lib/calc";
-import { coinsEarned, COIN_RATES, legacyCoins, LEGACY_LEVEL_ITEMS, PET_REFUNDS, shopItem } from "@/lib/shop";
 import { emptyMonth, monthKey } from "@/lib/mealplan";
 
 export interface AppState {
@@ -33,15 +33,8 @@ export interface AppState {
   achievements: Record<string, string>;
   perfectDays: Record<string, true>;
   /** laatst getoonde feestmoment (voor toasts) */
-  lastCelebration: { id: string; title: string; subtitle?: string; coins?: number; at: number } | null;
+  lastCelebration: { id: string; title: string; subtitle?: string; at: number } | null;
   cosmetics: Cosmetics;
-  /** coins uitgegeven in de winkel (verdiend = afgeleid uit wat je deed, zie lib/shop.ts) */
-  coinsSpent: number;
-  /** saldo uit de vroegere XP-regeling, en de dag vanaf wanneer coins afgeleid worden */
-  coinsBase: number;
-  coinsSince: string;
-  /** gekochte permanente items (accessoires, stijl, profiel) */
-  purchases: string[];
 
   // profiel en doelen
   completeOnboarding: (profile: Profile, goals: Goals, weightKg: number, routines?: Routine[]) => void;
@@ -98,12 +91,9 @@ export interface AppState {
   // badges en vieringen
   unlockAchievement: (id: string, title: string) => void;
   markPerfectDay: (day: string, streak: number) => void;
-  celebrate: (c: { title: string; subtitle?: string; coins?: number }) => void;
+  celebrate: (c: { title: string; subtitle?: string }) => void;
   setCosmetics: (patch: Partial<Cosmetics>) => void;
 
-  // winkel
-  /** koopt een profielitem. Geeft false bij te weinig coins of als je het al hebt. */
-  buy: (itemId: string) => boolean;
   clearCelebration: () => void;
   resetAll: () => void;
 }
@@ -136,20 +126,7 @@ export const useStore = create<AppState>()(
       perfectDays: {},
       lastCelebration: null,
       cosmetics: {},
-      coinsSpent: 0,
-      coinsBase: 0,
-      coinsSince: todayKey(),
-      purchases: [],
 
-      buy: (itemId) => {
-        const s = get();
-        const item = shopItem(itemId);
-        if (!item) return false;
-        const balance = coinsEarned(s) - s.coinsSpent;
-        if (balance < item.price || s.purchases.includes(itemId)) return false;
-        set({ purchases: [...s.purchases, itemId], coinsSpent: s.coinsSpent + item.price });
-        return true;
-      },
 
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       completeOnboarding: (profile, goals, weightKg, routines) => {
@@ -404,7 +381,7 @@ export const useStore = create<AppState>()(
       markPerfectDay: (day, streak) => {
         if (get().perfectDays[day]) return;
         set((s) => ({ perfectDays: { ...s.perfectDays, [day]: true } }));
-        get().celebrate({ title: "Perfecte dag!", subtitle: streak > 1 ? `${streak} dagen op rij` : "Alle dagdoelen gehaald", coins: COIN_RATES.perfectDay });
+        get().celebrate({ title: "Perfecte dag!", subtitle: streak > 1 ? `${streak} dagen op rij` : "Alle dagdoelen gehaald" });
       },
       celebrate: (c) => set({ lastCelebration: { id: uid(), at: Date.now(), ...c } }),
       setCosmetics: (patch) => set((s) => ({ cosmetics: { ...s.cosmetics, ...patch } })),
@@ -413,7 +390,7 @@ export const useStore = create<AppState>()(
         set({
           onboarded: false, profile: DEFAULT_PROFILE, goals: DEFAULT_GOALS, settings: DEFAULT_SETTINGS, customFoods: [], favoriteFoodIds: [], foodLog: [], water: {},
           customExercises: [], routines: SEED_ROUTINES, workouts: [], activeWorkout: null, weights: [], menus: [], mealPlans: {}, achievements: {},
-          perfectDays: {}, lastCelebration: null, cosmetics: {}, coinsSpent: 0, coinsBase: 0, coinsSince: todayKey(), purchases: [],
+          perfectDays: {}, lastCelebration: null, cosmetics: {},
         }),
     }),
     {
@@ -423,35 +400,16 @@ export const useStore = create<AppState>()(
       skipHydration: true,
       partialize: (s) => ({ ...s, lastCelebration: null }),
       merge: (persisted, current) => {
-        const { xpEvents, challengesDone: _c, weekBonuses: _w, pet: _p, ...p } = (persisted ?? {}) as Partial<AppState> & {
-          xpEvents?: { amount: number }[];
-          challengesDone?: unknown;
-          weekBonuses?: unknown;
-          pet?: unknown;
-        };
-        let purchases = p.purchases ?? [];
-        let coinsBase = p.coinsBase;
-        let coinsSince = p.coinsSince;
-        // Overgang van XP en levels naar coins uit je schema: je saldo en de items van je level blijven van jou.
-        if (coinsBase === undefined) {
-          const old = legacyCoins((xpEvents ?? []).reduce((a, e) => a + e.amount, 0));
-          coinsBase = old.coins;
-          coinsSince = todayKey();
-          purchases = [...new Set([...purchases, ...LEGACY_LEVEL_ITEMS.filter(([, l]) => old.level >= l).map(([id]) => id)])];
-        }
-        // Het diertje is weg: coins die aan zijn spullen uitgegeven waren, komen terug.
-        let coinsSpent = p.coinsSpent ?? 0;
+        // Oude onderdelen (XP, levels, diertje, coins en winkel) zijn weg: hun velden vallen hier weg.
+        const p = { ...((persisted ?? {}) as Partial<AppState>) } as Partial<AppState> & Record<string, unknown>;
+        for (const k of ["xpEvents", "challengesDone", "weekBonuses", "pet", "purchases", "coinsSpent", "coinsBase", "coinsSince"]) delete p[k];
+        // Gekozen stijl blijft, behalve keuzes die niet meer bestaan (zoals de titel Dierenvriend).
         const cosmetics = { ...(p.cosmetics ?? {}) };
-        if (cosmetics.title === "Dierenvriend") delete cosmetics.title;
-        const refund = purchases.reduce((sum, id) => sum + (PET_REFUNDS[id] ?? 0), 0);
-        if (refund > 0) {
-          coinsSpent = Math.max(0, coinsSpent - refund);
-          purchases = purchases.filter((id) => !(id in PET_REFUNDS));
-        }
+        for (const k of ["frame", "accent", "title", "confetti"] as const) if (!cosmeticAllowed(k, cosmetics[k])) delete cosmetics[k];
         return {
           ...current, ...p,
           settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) }, profile: { ...DEFAULT_PROFILE, ...(p.profile ?? {}) },
-          cosmetics, coinsSpent, coinsBase, coinsSince: coinsSince ?? todayKey(), purchases,
+          cosmetics,
           menus: p.menus ?? [], mealPlans: p.mealPlans ?? {},
         };
       },

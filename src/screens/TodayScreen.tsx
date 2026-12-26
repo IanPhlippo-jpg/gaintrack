@@ -1,15 +1,15 @@
 import { motion } from "motion/react";
 import * as React from "react";
-import { Check, ChevronRight, Droplets, Flame, Play, Scale, ShoppingBag, Utensils } from "lucide-react";
+import { Check, ChevronRight, Droplets, Flame, Play, Scale, Palette, Utensils } from "lucide-react";
 import { PageHeader, Section } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar";
 import { WeeklyBars } from "@/components/ui/weekly-bars";
-import { CoinPill, ShopDrawer } from "@/screens/ShopDrawer";
+import { StyleDrawer } from "@/screens/StyleDrawer";
 import { useStore } from "@/store/useStore";
 import { useNav } from "@/App";
-import { coinBalance, currentStreak, dailyGoals, routinesForDay } from "@/lib/stats";
+import { currentStreak, dailyGoals, routinesForDay } from "@/lib/stats";
 import { motivation } from "@/lib/gamification";
 import { checkedItems, dayPlanProgress, menuTotals } from "@/lib/mealplan";
 import { fmtDay, shiftKey, todayKey, WEEKDAYS_NL, weekdayOf, weekStartKey } from "@/lib/date";
@@ -23,8 +23,7 @@ export function TodayScreen() {
   const doneCount = goals.filter((g) => g.done).length;
   const pct = (doneCount / goals.length) * 100;
   const streak = currentStreak(state);
-  const [shopOpen, setShopOpen] = React.useState(false);
-  const coins = coinBalance(state);
+  const [styleOpen, setStyleOpen] = React.useState(false);
   const plan = dayPlanProgress(state, today);
   const ticked = checkedItems(state, today);
   const nextItems = plan ? plan.menu.items.filter((i) => !ticked.has(i.id)).slice(0, 3) : [];
@@ -63,7 +62,6 @@ export function TodayScreen() {
                 <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold", streak > 0 ? "bg-chart-2/20 text-chart-2" : "bg-muted text-muted-foreground")}>
                   <Flame className="size-3" /> {streak} {streak === 1 ? "dag" : "dagen"} streak
                 </span>
-                <CoinPill amount={coins} />
               </div>
             </div>
           </div>
@@ -116,23 +114,22 @@ export function TodayScreen() {
         </Card>
       </Section>
 
-      {/* Winkel */}
+      {/* Jouw stijl */}
       <Section>
         <Card className="overflow-hidden">
-          <button type="button" onClick={() => setShopOpen(true)} className="flex w-full items-center gap-3 p-3.5 text-left active:bg-accent/50">
-            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#E8C462]/15 text-[#E8C462]">
-              <ShoppingBag className="size-5" />
+          <button type="button" onClick={() => setStyleOpen(true)} className="flex w-full items-center gap-3 p-3.5 text-left active:bg-accent/50">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+              <Palette className="size-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">Winkel</p>
-              <p className="truncate text-xs text-muted-foreground">Ringen, titels en meer</p>
+              <p className="font-semibold">Jouw stijl</p>
+              <p className="truncate text-xs text-muted-foreground">Ring, kleur, titel en confetti</p>
             </div>
-            <CoinPill amount={coins} />
             <ChevronRight className="size-4 text-muted-foreground" />
           </button>
         </Card>
       </Section>
-      <ShopDrawer open={shopOpen} onClose={() => setShopOpen(false)} />
+      <StyleDrawer open={styleOpen} onClose={() => setStyleOpen(false)} />
 
       {/* Dagdoelen */}
       <Section title={`Dagdoelen ${doneCount}/${goals.length}`}>

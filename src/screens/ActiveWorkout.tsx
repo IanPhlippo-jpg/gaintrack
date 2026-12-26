@@ -13,7 +13,6 @@ import { useStore } from "@/store/useStore";
 import type { Workout } from "@/store/types";
 import { exerciseById, lastPerformance, personalRecords } from "@/lib/stats";
 import { durationMin, e1rm, workoutSets, workoutVolume } from "@/lib/calc";
-import { COIN_RATES } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import { cancelRestPush, onPendingLog, scheduleRestPush, takePendingLog } from "@/lib/push";
@@ -328,9 +327,9 @@ export function WorkoutSummary({ workout, onClose }: { workout: Workout | null; 
     <Drawer open={!!workout} onOpenChange={(o) => !o && onClose()} title="Training afgewerkt!" description={`${workout.name} · ${durationMin(workout)} min`}>
       <div className="space-y-4">
         <div className="rounded-3xl bg-primary p-5 text-center text-primary-foreground">
-          <p className="text-xs font-bold uppercase tracking-wide opacity-80">Verdiend met deze training</p>
+          <p className="text-xs font-bold uppercase tracking-wide opacity-80">Getraind</p>
           <p className="text-5xl font-extrabold tracking-tight">
-            +<CountUp to={COIN_RATES.workout} duration={1.2} /> coins
+            <CountUp to={durationMin(workout)} duration={1.2} /> min
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">

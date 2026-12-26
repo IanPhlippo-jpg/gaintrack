@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useConfetti } from "./confetti";
-import { CONFETTI_COLORS } from "@/lib/shop";
+import { CONFETTI_COLORS } from "@/lib/unlocks";
 
 /** Toont het laatste feestmoment (perfecte dag, uitdaging, badge) als zwevende toast met confetti. */
 export function CelebrationToast() {
@@ -48,7 +48,6 @@ export function CelebrationToast() {
             <p className="font-bold">{celebration.title}</p>
             {celebration.subtitle && <p className="truncate text-sm text-muted-foreground">{celebration.subtitle}</p>}
           </div>
-          {celebration.coins && <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">+{celebration.coins} coins</span>}
         </motion.div>
       )}
     </AnimatePresence>

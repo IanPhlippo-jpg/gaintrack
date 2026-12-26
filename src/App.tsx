@@ -58,12 +58,11 @@ function Shell() {
   const [profileOpen, setProfileOpen] = React.useState(false);
   const short = useShort();
   useGoalEngine();
-  // Gekochte accentkleur toepassen op de hele app.
+  // Gekozen accentkleur toepassen op de hele app.
   const accent = useStore((s) => s.cosmetics.accent);
-  const owned = useStore((s) => s.purchases);
   React.useEffect(() => {
     const el = document.documentElement;
-    const a = accent && cosmeticAllowed("accent", accent, owned) ? ACCENTS[accent] : null;
+    const a = accent && cosmeticAllowed("accent", accent) ? ACCENTS[accent] : null;
     for (const v of ["--primary", "--ring", "--chart-1", "--brand", "--primary-foreground"]) el.style.removeProperty(v);
     if (a) {
       el.style.setProperty("--primary", a.primary);
@@ -72,7 +71,7 @@ function Shell() {
       el.style.setProperty("--brand", a.primary);
       el.style.setProperty("--primary-foreground", a.foreground);
     }
-  }, [accent, owned]);
+  }, [accent]);
 
   // Tik op een rustmelding terwijl de app al open staat: de service worker stuurt de link door.
   React.useEffect(() => {
