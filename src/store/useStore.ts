@@ -9,7 +9,7 @@ import { SEED_ROUTINES } from "@/data/exercises";
 import { todayKey } from "@/lib/date";
 import { uid, round } from "@/lib/utils";
 import { bestSet, e1rm } from "@/lib/calc";
-import { coinsEarned, COIN_RATES, growthFactor, isConsumable, legacyCoins, LEGACY_LEVEL_ITEMS, petNow, shopItem, type Pet, type PetSlot } from "@/lib/shop";
+import { coinsEarned, COIN_RATES, legacyCoins, LEGACY_LEVEL_ITEMS, PET_REFUNDS, shopItem } from "@/lib/shop";
 import { emptyMonth, monthKey } from "@/lib/mealplan";
 
 export interface AppState {
@@ -42,7 +42,6 @@ export interface AppState {
   coinsSince: string;
   /** gekochte permanente items (accessoires, stijl, profiel) */
   purchases: string[];
-  pet: Pet | null;
 
   // profiel en doelen
   completeOnboarding: (profile: Profile, goals: Goals, weightKg: number, routines?: Routine[]) => void;
@@ -102,13 +101,9 @@ export interface AppState {
   celebrate: (c: { title: string; subtitle?: string; coins?: number }) => void;
   setCosmetics: (patch: Partial<Cosmetics>) => void;
 
-  // winkel en diertje
-  adoptPet: (name: string) => void;
-  renamePet: (name: string) => void;
-  /** koopt een item; eten en verzorging gaan meteen naar het diertje. Geeft false bij te weinig coins. */
+  // winkel
+  /** koopt een profielitem. Geeft false bij te weinig coins of als je het al hebt. */
   buy: (itemId: string) => boolean;
-  equipPet: (slot: PetSlot, itemId: string | undefined) => void;
-  setPetStyle: (patch: { color?: string; background?: string }) => void;
   clearCelebration: () => void;
   resetAll: () => void;
 }
@@ -145,38 +140,16 @@ export const useStore = create<AppState>()(
       coinsBase: 0,
       coinsSince: todayKey(),
       purchases: [],
-      pet: null,
 
-      adoptPet: (name) => {
-        const now = Date.now();
-        set({ pet: { name: name.trim().slice(0, 16) || "Gainy", color: "lila", growth: 0, food: 70, clean: 80, fun: 70, updatedAt: now, createdAt: now, equipped: {} } });
-      },
-      renamePet: (name) => set((s) => (s.pet ? { pet: { ...s.pet, name: name.trim().slice(0, 16) || s.pet.name } } : {})),
       buy: (itemId) => {
         const s = get();
         const item = shopItem(itemId);
         if (!item) return false;
         const balance = coinsEarned(s) - s.coinsSpent;
-        if (balance < item.price) return false;
-        if (isConsumable(item)) {
-          if (!s.pet) return false;
-          const p = petNow(s.pet);
-          const e = item.effect ?? {};
-          const c = (v: number) => Math.max(0, Math.min(100, v));
-          const pet: Pet = { ...p, food: c(p.food + (e.food ?? 0)), clean: c(p.clean + (e.clean ?? 0)), fun: c(p.fun + (e.fun ?? 0)), growth: p.growth + Math.round((e.growth ?? 0) * growthFactor(p)) };
-          set({ pet, coinsSpent: s.coinsSpent + item.price });
-          return true;
-        }
-        if (s.purchases.includes(itemId)) return false;
+        if (balance < item.price || s.purchases.includes(itemId)) return false;
         set({ purchases: [...s.purchases, itemId], coinsSpent: s.coinsSpent + item.price });
         return true;
       },
-      equipPet: (slot, itemId) =>
-        set((s) => {
-          if (!s.pet || (itemId && !s.purchases.includes(itemId))) return {};
-          return { pet: { ...s.pet, equipped: { ...s.pet.equipped, [slot]: itemId } } };
-        }),
-      setPetStyle: (patch) => set((s) => (s.pet ? { pet: { ...s.pet, ...patch } } : {})),
 
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       completeOnboarding: (profile, goals, weightKg, routines) => {
@@ -409,8 +382,7 @@ export const useStore = create<AppState>()(
           if (prevBest > 0 && e1rm(best.weight, best.reps) > prevBest + 0.01) prs.push(ex.exerciseId);
         }
         done.prs = prs;
-        // Je diertje traint mee: een afgewerkte training maakt het blij.
-        set((st) => ({ workouts: [...st.workouts, done], activeWorkout: null, pet: st.pet ? (() => { const p = petNow(st.pet); return { ...p, fun: Math.min(100, p.fun + 25) }; })() : null }));
+        set((st) => ({ workouts: [...st.workouts, done], activeWorkout: null }));
         return done;
       },
       cancelWorkout: () => set({ activeWorkout: null }),
@@ -441,7 +413,7 @@ export const useStore = create<AppState>()(
         set({
           onboarded: false, profile: DEFAULT_PROFILE, goals: DEFAULT_GOALS, settings: DEFAULT_SETTINGS, customFoods: [], favoriteFoodIds: [], foodLog: [], water: {},
           customExercises: [], routines: SEED_ROUTINES, workouts: [], activeWorkout: null, weights: [], menus: [], mealPlans: {}, achievements: {},
-          perfectDays: {}, lastCelebration: null, cosmetics: {}, coinsSpent: 0, coinsBase: 0, coinsSince: todayKey(), purchases: [], pet: null,
+          perfectDays: {}, lastCelebration: null, cosmetics: {}, coinsSpent: 0, coinsBase: 0, coinsSince: todayKey(), purchases: [],
         }),
     }),
     {
@@ -451,10 +423,11 @@ export const useStore = create<AppState>()(
       skipHydration: true,
       partialize: (s) => ({ ...s, lastCelebration: null }),
       merge: (persisted, current) => {
-        const { xpEvents, challengesDone: _c, weekBonuses: _w, ...p } = (persisted ?? {}) as Partial<AppState> & {
+        const { xpEvents, challengesDone: _c, weekBonuses: _w, pet: _p, ...p } = (persisted ?? {}) as Partial<AppState> & {
           xpEvents?: { amount: number }[];
           challengesDone?: unknown;
           weekBonuses?: unknown;
+          pet?: unknown;
         };
         let purchases = p.purchases ?? [];
         let coinsBase = p.coinsBase;
@@ -466,10 +439,19 @@ export const useStore = create<AppState>()(
           coinsSince = todayKey();
           purchases = [...new Set([...purchases, ...LEGACY_LEVEL_ITEMS.filter(([, l]) => old.level >= l).map(([id]) => id)])];
         }
+        // Het diertje is weg: coins die aan zijn spullen uitgegeven waren, komen terug.
+        let coinsSpent = p.coinsSpent ?? 0;
+        const cosmetics = { ...(p.cosmetics ?? {}) };
+        if (cosmetics.title === "Dierenvriend") delete cosmetics.title;
+        const refund = purchases.reduce((sum, id) => sum + (PET_REFUNDS[id] ?? 0), 0);
+        if (refund > 0) {
+          coinsSpent = Math.max(0, coinsSpent - refund);
+          purchases = purchases.filter((id) => !(id in PET_REFUNDS));
+        }
         return {
           ...current, ...p,
           settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) }, profile: { ...DEFAULT_PROFILE, ...(p.profile ?? {}) },
-          cosmetics: p.cosmetics ?? {}, coinsSpent: p.coinsSpent ?? 0, coinsBase, coinsSince: coinsSince ?? todayKey(), purchases, pet: p.pet ?? null,
+          cosmetics, coinsSpent, coinsBase, coinsSince: coinsSince ?? todayKey(), purchases,
           menus: p.menus ?? [], mealPlans: p.mealPlans ?? {},
         };
       },

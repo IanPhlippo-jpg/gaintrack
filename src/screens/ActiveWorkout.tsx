@@ -328,7 +328,7 @@ export function WorkoutSummary({ workout, onClose }: { workout: Workout | null; 
     <Drawer open={!!workout} onOpenChange={(o) => !o && onClose()} title="Training afgewerkt!" description={`${workout.name} · ${durationMin(workout)} min`}>
       <div className="space-y-4">
         <div className="rounded-3xl bg-primary p-5 text-center text-primary-foreground">
-          <p className="text-xs font-bold uppercase tracking-wide opacity-80">Verdiend voor je diertje</p>
+          <p className="text-xs font-bold uppercase tracking-wide opacity-80">Verdiend met deze training</p>
           <p className="text-5xl font-extrabold tracking-tight">
             +<CountUp to={COIN_RATES.workout} duration={1.2} /> coins
           </p>

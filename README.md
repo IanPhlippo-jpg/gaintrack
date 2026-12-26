@@ -90,18 +90,12 @@ Vink je een set af en vergrendel je je gsm (of ga je naar een andere app) terwij
 - Een web-app op de achtergrond kan geen timer laten lopen. Daarom plant de Supabase edge function `rest-push` de melding en stuurt ze via web push (VAPID). Code: `src/lib/push.ts` (app), `public/push-sw.js` (service worker), `supabase/functions/rest-push` (server), `supabase/push.sql` (tabel `push_jobs`, enkel leesbaar voor de functie).
 - Opzet (eenmalig): voer `supabase/push.sql` uit, zet de secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` en `VAPID_SUBJECT` en deploy de functie met `npx supabase functions deploy rest-push --project-ref zdiycofagksxoetewpjb --no-verify-jwt`. De geheime VAPID-sleutel staat buiten de repo; de publieke staat in `src/lib/push.ts`.
 
-## Coins, winkel en je diertje
+## Coins en winkel
 Je verdient **coins** door je schema te volgen: 2 per afgevinkt item uit je voedingsschema, 20 per perfecte dag, 15 per afgewerkte training en 3 per weging. Coins worden afgeleid uit wat je deed (vanaf `coinsSince`), dus uit- en weer aanvinken levert niets extra op. Wat je vroeger met XP en levels verdiende, staat als startsaldo in `coinsBase`, en de profielitems die je met je level had, zijn gewoon van jou gebleven. Uitgegeven coins staan in `coinsSpent`.
 
-Op Vandaag staat **Je diertje**. Je adopteert het, geeft het een naam en het groeit van baby via kind en tiener tot volwassen (met spierballetjes). Eten, verzorging en plezier zakken met de tijd (na een dag zonder eten heeft het honger); 's nachts slaapt het. Een verwaarloosd diertje groeit maar half zo snel en elke afgewerkte training maakt het blij.
+Op Vandaag opent **Winkel** de profielitems: avatar-ringen, accentkleuren, titels en confetti. Ring en titel staan bij je naam op het inlogscherm. Je koopt een item één keer (tweede tik ter bevestiging) en zet het aan of uit.
 
-De winkel heeft vijf tabbladen:
-- **Eten** en **Verzorging**: geef je meteen (appel, eiwitshake, kip met rijst, bubbelbad, balletje ...). Ze vullen de balkjes en geven groeipunten.
-- **Accessoires**: petje, zweetband, koptelefoon, kroon, zonnebril, sjaal, gouden ketting, strikje, mini-halter, shakebeker. Je koopt ze één keer en doet ze aan of uit (één per plek: hoofd, ogen, nek, hand).
-- **Stijl**: andere kleuren en achtergronden (gym, strand, bos, ruimte) voor je diertje.
-- **Profiel**: avatar-ringen, accentkleuren, titels en confetti. Ring en titel staan bij je naam op het inlogscherm.
-
-Permanente items vragen een tweede tik ter bevestiging. Code: `src/lib/shop.ts` (coins, catalogus, regels), `src/components/pet/PetAvatar.tsx` (tekening), `src/screens/PetDrawer.tsx` (scherm en winkel).
+Het diertje is op 26 december 2026 verwijderd. Coins die aan zijn accessoires, kleuren, achtergronden of de titel Dierenvriend uitgegeven waren, kreeg je bij de overgang terug (`PET_REFUNDS`); eten en verzorging waren al verbruikt. Code: `src/lib/shop.ts` (coins, catalogus), `src/screens/ShopDrawer.tsx` (winkel).
 
 ## Gerechten samenstellen
 In de voedingskiezer: koksmuts-icoon → **Nieuw gerecht**. Geef een naam, zoek ingrediënten uit de bibliotheek en zet per ingrediënt de hoeveelheid in gram; kies het aantal porties. De app telt kcal, eiwit, koolhydraten en vet op (totaal en per portie) en bewaart het gerecht als eigen voedingsmiddel met waarden per 100 g en "1 portie" als standaardhoeveelheid. Gerechten staan onder Eigen met een koksmuts en zijn via het potlood aan te passen.

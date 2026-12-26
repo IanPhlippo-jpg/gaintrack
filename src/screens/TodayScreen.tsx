@@ -1,14 +1,12 @@
 import { motion } from "motion/react";
 import * as React from "react";
-import { Check, ChevronRight, Droplets, Flame, Play, Scale, Utensils } from "lucide-react";
+import { Check, ChevronRight, Droplets, Flame, Play, Scale, ShoppingBag, Utensils } from "lucide-react";
 import { PageHeader, Section } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar";
 import { WeeklyBars } from "@/components/ui/weekly-bars";
-import { CoinPill, PetDrawer, StatBar, usePet } from "@/screens/PetDrawer";
-import { PetAvatar } from "@/components/pet/PetAvatar";
-import { moodOf, petNeed, stageOf } from "@/lib/shop";
+import { CoinPill, ShopDrawer } from "@/screens/ShopDrawer";
 import { useStore } from "@/store/useStore";
 import { useNav } from "@/App";
 import { coinBalance, currentStreak, dailyGoals, routinesForDay } from "@/lib/stats";
@@ -25,8 +23,7 @@ export function TodayScreen() {
   const doneCount = goals.filter((g) => g.done).length;
   const pct = (doneCount / goals.length) * 100;
   const streak = currentStreak(state);
-  const [petOpen, setPetOpen] = React.useState(false);
-  const pet = usePet();
+  const [shopOpen, setShopOpen] = React.useState(false);
   const coins = coinBalance(state);
   const plan = dayPlanProgress(state, today);
   const ticked = checkedItems(state, today);
@@ -119,44 +116,23 @@ export function TodayScreen() {
         </Card>
       </Section>
 
-      {/* Diertje */}
-      <Section title="Je diertje">
+      {/* Winkel */}
+      <Section>
         <Card className="overflow-hidden">
-          <button type="button" onClick={() => setPetOpen(true)} className="flex w-full items-center gap-3 p-3.5 text-left active:bg-accent/50">
-            {pet ? (
-              <>
-                <div className="grid size-20 shrink-0 place-items-center rounded-2xl bg-primary/10">
-                  <PetAvatar pet={pet} mood={moodOf(pet)} className="size-[76px]" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    {pet.name} <span className="text-xs font-medium text-muted-foreground">· {stageOf(pet.growth).stage.name}</span>
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">{petNeed(pet)}</p>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    <StatBar stat="food" value={pet.food} compact />
-                    <StatBar stat="clean" value={pet.clean} compact />
-                    <StatBar stat="fun" value={pet.fun} compact />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary/15 text-3xl" aria-hidden>🥚</div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">Adopteer een diertje</p>
-                  <p className="text-xs text-muted-foreground">Verdien coins met je schema en trainingen en laat het groot worden.</p>
-                </div>
-              </>
-            )}
-            <div className="flex flex-col items-end gap-2">
-              <CoinPill amount={coins} />
-              <ChevronRight className="size-4 text-muted-foreground" />
+          <button type="button" onClick={() => setShopOpen(true)} className="flex w-full items-center gap-3 p-3.5 text-left active:bg-accent/50">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#E8C462]/15 text-[#E8C462]">
+              <ShoppingBag className="size-5" />
             </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Winkel</p>
+              <p className="truncate text-xs text-muted-foreground">Ringen, titels en meer</p>
+            </div>
+            <CoinPill amount={coins} />
+            <ChevronRight className="size-4 text-muted-foreground" />
           </button>
         </Card>
       </Section>
-      <PetDrawer open={petOpen} onClose={() => setPetOpen(false)} />
+      <ShopDrawer open={shopOpen} onClose={() => setShopOpen(false)} />
 
       {/* Dagdoelen */}
       <Section title={`Dagdoelen ${doneCount}/${goals.length}`}>

@@ -129,4 +129,11 @@
 - [x] Afvinklijst van vandaag op Voeding en een kaart op Vandaag
 - [x] XP, levels, levelbeloningen, uitdaging van de dag en klassement verwijderen
 - [x] Coins voor het diertje voortaan uit afvinken, perfecte dagen en trainingen (bestaand saldo en gekochte items blijven)
-- [x] Getest op gsm-formaat (menu maken, maand en jaar plannen, afvinken, doelen volgen het menu, overgang coins), typecheck en build, lokale commit (nog niet live)
+- [x] Getest op gsm-formaat (menu maken, maand en jaar plannen, afvinken, doelen volgen het menu, overgang coins), typecheck en build, commit en live gezet
+
+## Diertje eruit (2026-12-26)
+- [x] Diertje, zijn tekening en de winkeltabs eten, verzorging, accessoires en stijl verwijderen
+- [x] Coins en profielwinkel (ringen, accentkleuren, titels, confetti) behouden in een eigen Winkel-scherm
+- [x] Coins die aan diertje-spullen uitgegeven zijn teruggeven bij de overgang
+- [x] Teksten op Vandaag, training-samenvatting en README aanpassen
+- [x] Typecheck, build, testen, commit en live zetten

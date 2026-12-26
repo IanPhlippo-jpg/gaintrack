@@ -1,6 +1,6 @@
 /**
  * Profielitems (ring rond je avatar, accentkleur, titel, confetti). Je koopt ze met coins in de winkel
- * en kiest ze in je diertje-scherm onder Profiel.
+ * en kiest ze daar ook.
  */
 import { SHOP } from "@/lib/shop";
 
