@@ -143,3 +143,10 @@
 - [x] Ringen, accentkleuren, titels en confetti vrij te kiezen in een scherm "Jouw stijl"
 - [x] README aanpassen
 - [x] Typecheck, build, testen, commit en live zetten
+
+## Per stuk invullen (bv. 2 crackers) (2026-12-27)
+- [x] Uit het portielabel (1 cracker, 2 sneetjes, 1 portie (20 g)) het gewicht van één stuk halen
+- [x] Bij toevoegen kiezen tussen "per cracker" (aantal) en gram, met snelknoppen 1 tot 6
+- [x] Hetzelfde bij het aanpassen van een gelogd item; in de lijst en het voedingsschema "2 crackers" tonen
+- [x] Eigen voedingsmiddel: naam van één portie kunnen invullen
+- [x] Typecheck, build, testen, commit en live zetten

@@ -13,6 +13,8 @@ import { NumberStepper } from "@/components/ui/number-stepper";
 import AnimatedTabs from "@/components/ui/animated-tabs";
 import { EmptyState } from "@/components/page-header";
 import { FoodPicker } from "@/screens/NutritionScreen";
+import { useFoodMap } from "@/components/amount-input";
+import { amountText, pieceLabel, pieceOf, piecesFor } from "@/lib/portion";
 import { useStore, type AppState } from "@/store/useStore";
 import { MEAL_TYPES, type DayMenu, type Food, type MealType, type PlanItem } from "@/store/types";
 import {
@@ -28,11 +30,19 @@ const fmtKcal = (n: number) => `${Math.round(n).toLocaleString("nl-BE")} kcal`;
 
 /* ---------------- Afvinklijst ---------------- */
 
+/** "2 crackers · " als het menu-item netjes in stuks uitkomt (naast de gram-teller), anders niets. */
+function pieceText(grams: number, food: Food | undefined) {
+  const piece = pieceOf(food);
+  const c = piece ? piecesFor(piece, grams) : null;
+  return piece && c !== null ? `${pieceLabel(c, piece.unit)} · ` : "";
+}
+
 export function PlanChecklist({ day, menu }: { day: string; menu: DayMenu }) {
   const foodLog = useStore((s) => s.foodLog);
   const toggle = useStore((s) => s.togglePlanItem);
   const checkAll = useStore((s) => s.checkPlanItems);
   const done = React.useMemo(() => checkedItems({ foodLog }, day), [foodLog, day]);
+  const foods = useFoodMap();
   const meals = MEAL_TYPES.map((m) => ({ ...m, items: menu.items.filter((i) => i.meal === m.id) })).filter((m) => m.items.length);
   if (!meals.length) return <p className="py-2 text-sm text-muted-foreground">Dit menu is nog leeg. Voeg voedingsmiddelen toe onder Menu's.</p>;
   return (
@@ -63,7 +73,7 @@ export function PlanChecklist({ day, menu }: { day: string; menu: DayMenu }) {
                       <span className="min-w-0 flex-1">
                         <span className={cn("block truncate text-sm font-medium", on && "text-muted-foreground line-through")}>{i.name}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {i.grams} g · E {i.protein} · K {i.carbs} · V {i.fat}
+                          {amountText(i.grams, foods.get(i.foodId))} · E {i.protein} · K {i.carbs} · V {i.fat}
                         </span>
                       </span>
                       <span className="text-sm font-bold tabular-nums">{i.kcal}</span>
@@ -599,6 +609,7 @@ function MenuEditor({ menu, onDone }: { menu: DayMenu; onDone: () => void }) {
   const goals = useStore((s) => s.goals);
   const [draft, setDraft] = React.useState<DayMenu>(menu);
   const [pickMeal, setPickMeal] = React.useState<MealType | null>(null);
+  const foods = useFoodMap();
   const t = menuTotals(draft.items);
   const diff = Math.round(t.kcal - goals.kcal);
 
@@ -659,7 +670,7 @@ function MenuEditor({ menu, onDone }: { menu: DayMenu; onDone: () => void }) {
                       <span className="shrink-0 text-sm font-bold tabular-nums">{i.kcal} kcal</span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
-                      <p className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">E {i.protein} · K {i.carbs} · V {i.fat}</p>
+                      <p className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">{pieceText(i.grams, foods.get(i.foodId))}E {i.protein} · K {i.carbs} · V {i.fat}</p>
                       <NumberStepper value={i.grams} onChange={(g) => setItem(i.id, (x) => scaleItem(x, g))} step={5} min={1} max={5000} unit="g" className="w-36 shrink-0" />
                       <button type="button" onClick={() => setItem(i.id, () => null)} aria-label={`${i.name} verwijderen`} className="-mr-1 p-2 text-muted-foreground">
                         <Trash2 className="size-4" />

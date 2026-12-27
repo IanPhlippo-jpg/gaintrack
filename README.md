@@ -90,6 +90,9 @@ Vink je een set af en vergrendel je je gsm (of ga je naar een andere app) terwij
 - Een web-app op de achtergrond kan geen timer laten lopen. Daarom plant de Supabase edge function `rest-push` de melding en stuurt ze via web push (VAPID). Code: `src/lib/push.ts` (app), `public/push-sw.js` (service worker), `supabase/functions/rest-push` (server), `supabase/push.sql` (tabel `push_jobs`, enkel leesbaar voor de functie).
 - Opzet (eenmalig): voer `supabase/push.sql` uit, zet de secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` en `VAPID_SUBJECT` en deploy de functie met `npx supabase functions deploy rest-push --project-ref zdiycofagksxoetewpjb --no-verify-jwt`. De geheime VAPID-sleutel staat buiten de repo; de publieke staat in `src/lib/push.ts`.
 
+## Per stuk invullen
+Heeft een voedingsmiddel een portielabel (1 cracker, 2 sneetjes, 1 glas (250 ml), 1 portie (20 g)), dan kies je bij toevoegen en aanpassen het **aantal stuks** in plaats van grammen: "Per cracker" of "Gram", met snelknoppen 1 tot 6 en halve stuks via de teller. De app rekent de grammen uit en toont in je lijst "2 crackers · 16 g". Bij een eigen voedingsmiddel vul je de naam van één stuk in (bv. "1 cracker") en het gewicht ervan. Code: `src/lib/portion.ts`, `src/components/amount-input.tsx`.
+
 ## Jouw stijl
 Op Vandaag opent **Jouw stijl** de profielitems: avatar-ringen, accentkleuren, titels en confetti. Alles is vrij te kiezen; ring en titel staan bij je naam op het inlogscherm. Code: `src/lib/unlocks.ts` (catalogus), `src/screens/StyleDrawer.tsx` (scherm).
 

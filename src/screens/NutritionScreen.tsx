@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { NumberStepper } from "@/components/ui/number-stepper";
+import { AmountInput, useFoodMap } from "@/components/amount-input";
+import { amountText } from "@/lib/portion";
 import { WeeklyDatePicker } from "@/components/ui/weekly-date-picker";
 import { MacroTrackerCard } from "@/components/ui/macro-tracker-card";
 import AnimatedTabs from "@/components/ui/animated-tabs";
@@ -23,6 +25,13 @@ import { MealPlanDrawer, PlanDayCard } from "@/screens/MealPlan";
 
 type PickerTab = "alles" | "favoriet" | "recent" | "eigen";
 
+/** "cracker" of "1 cracker" wordt "1 cracker"; leeg blijft leeg. */
+const portionLabelFor = (text: string) => {
+  const t = text.trim();
+  return t ? (/^\d/.test(t) ? t : `1 ${t}`) : undefined;
+};
+
+
 export function NutritionScreen() {
   const state = useStore();
   const [day, setDay] = React.useState(todayKey());
@@ -31,6 +40,7 @@ export function NutritionScreen() {
   const [planOpen, setPlanOpen] = React.useState(false);
   const n = dayNutrition(state, day);
   const g = goalsForDay(state, day);
+  const foodById = useFoodMap();
   const water = state.water[day] ?? 0;
 
   const markers = React.useMemo(() => {
@@ -132,7 +142,7 @@ export function NutritionScreen() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{e.planItemId && <Check className="mr-1 inline size-3.5 text-primary" strokeWidth={3} aria-label="Uit je schema" />}{e.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {e.grams} g · E {e.protein} · K {e.carbs} · V {e.fat}
+                            {amountText(e.grams, foodById.get(e.foodId))} · E {e.protein} · K {e.carbs} · V {e.fat}
                           </p>
                         </div>
                         <span className="text-sm font-bold tabular-nums">{e.kcal}</span>
@@ -266,17 +276,13 @@ export function FoodPicker({ meal, day, onClose, onPick }: { meal: MealType | nu
     <Drawer open={!!meal} onOpenChange={(o) => !o && onClose()} title={selected ? selected.name : creating ? "Nieuw voedingsmiddel" : recipe ? (recipe === "new" ? "Nieuw gerecht" : "Gerecht bewerken") : `Toevoegen aan ${mealLabel}`} description={selected ? `${selected.kcal} kcal · E ${selected.protein} · K ${selected.carbs} · V ${selected.fat} per 100 g` : undefined} full>
       {selected ? (
         <div className="space-y-5">
-          <div>
-            <p className="mb-2 text-sm font-semibold">Hoeveelheid</p>
-            <NumberStepper value={grams} onChange={setGrams} step={5} min={1} max={5000} unit="g" size="lg" />
-            <div className="mt-2 flex flex-wrap gap-2">
-              {[{ l: selected.portionLabel ?? `${selected.portion} g`, v: selected.portion }, { l: "50 g", v: 50 }, { l: "100 g", v: 100 }, { l: "150 g", v: 150 }, { l: "200 g", v: 200 }].map((p, i) => (
-                <button key={i} type="button" onClick={() => setGrams(p.v)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", grams === p.v ? "border-primary bg-primary/10 text-primary" : "bg-card")}>
-                  {p.l}
-                </button>
-              ))}
-            </div>
-          </div>
+          <AmountInput
+            key={selected.id}
+            food={selected}
+            grams={grams}
+            onChange={setGrams}
+            gramChips={[{ l: selected.portionLabel ?? `${selected.portion} g`, v: selected.portion }, { l: "50 g", v: 50 }, { l: "100 g", v: 100 }, { l: "150 g", v: 150 }, { l: "200 g", v: 200 }]}
+          />
           <div className="grid grid-cols-4 gap-2 text-center">
             {[
               ["kcal", round((selected.kcal * grams) / 100)],
@@ -448,6 +454,7 @@ function CustomFoodForm({ onDone, onCancel, barcode }: { onDone: (f: Food) => vo
   const addCustomFood = useStore((s) => s.addCustomFood);
   const [name, setName] = React.useState("");
   const [vals, setVals] = React.useState({ kcal: 0, protein: 0, carbs: 0, fat: 0, portion: 100 });
+  const [portionName, setPortionName] = React.useState("");
   const valid = name.trim().length > 1 && vals.kcal > 0;
   return (
     <div className="space-y-4">
@@ -468,7 +475,7 @@ function CustomFoodForm({ onDone, onCancel, barcode }: { onDone: (f: Food) => vo
             ["protein", "Eiwit", "g", 0.5],
             ["carbs", "Koolhydraten", "g", 0.5],
             ["fat", "Vet", "g", 0.5],
-            ["portion", "Standaardportie", "g", 5],
+            ["portion", portionName.trim() ? `Gewicht van ${portionName.trim()}` : "Standaardportie", "g", 1],
           ] as [keyof typeof vals, string, string, number][]
         ).map(([k, l, u, s]) => (
           <div key={k} className="rounded-2xl border bg-card p-3">
@@ -477,11 +484,16 @@ function CustomFoodForm({ onDone, onCancel, barcode }: { onDone: (f: Food) => vo
           </div>
         ))}
       </div>
+      <div>
+        <label htmlFor="portie-naam" className="mb-1.5 block text-sm font-semibold">Eén stuk of portie heet <span className="font-normal text-muted-foreground">(optioneel)</span></label>
+        <Input id="portie-naam" value={portionName} onChange={(e) => setPortionName(e.target.value)} placeholder="bv. 1 cracker, 1 sneetje, 1 reep" maxLength={30} />
+        <p className="mt-1 text-xs text-muted-foreground">Dan kun je later "2 crackers" kiezen in plaats van grammen. Zet het gewicht van één stuk hierboven.</p>
+      </div>
       <div className="flex gap-2">
         <Button variant="secondary" size="lg" onClick={onCancel}>
           Annuleer
         </Button>
-        <Button size="lg" className="flex-1" disabled={!valid} onClick={() => onDone(addCustomFood({ name: name.trim(), ...vals, barcode }))}>
+        <Button size="lg" className="flex-1" disabled={!valid} onClick={() => onDone(addCustomFood({ name: name.trim(), ...vals, portionLabel: portionLabelFor(portionName), barcode }))}>
           Opslaan en kiezen
         </Button>
       </div>
@@ -493,15 +505,21 @@ function EntryEditor({ entry, onClose }: { entry: FoodEntry | null; onClose: () 
   const update = useStore((s) => s.updateFoodEntry);
   const remove = useStore((s) => s.removeFoodEntry);
   const [grams, setGrams] = React.useState(100);
-  React.useEffect(() => {
-    if (entry) setGrams(entry.grams);
-  }, [entry]);
+  // Grammen meteen bij het openen overnemen (niet in een effect), zodat AmountInput de juiste modus kiest.
+  const [forId, setForId] = React.useState<string | null>(null);
+  if (entry && forId !== entry.id) {
+    setForId(entry.id);
+    setGrams(entry.grams);
+  }
+  if (!entry && forId !== null) setForId(null);
+  const off = useOffFoods();
+  const food = React.useMemo(() => (entry ? allFoods(useStore.getState()).find((f) => f.id === entry.foodId) : undefined), [entry, off]);
   if (!entry) return <Drawer open={false} onOpenChange={() => {}}>{null}</Drawer>;
   const k = grams / entry.grams;
   return (
     <Drawer open={!!entry} onOpenChange={(o) => !o && onClose()} title={entry.name} description={`${round(entry.kcal * k)} kcal · E ${round(entry.protein * k, 1)} · K ${round(entry.carbs * k, 1)} · V ${round(entry.fat * k, 1)}`}>
       <div className="space-y-4">
-        <NumberStepper value={grams} onChange={setGrams} step={5} min={1} max={5000} unit="g" size="lg" />
+        <AmountInput key={`${entry.id}-${food ? 1 : 0}`} food={food} grams={grams} onChange={setGrams} />
         <div className="flex gap-2">
           <Button variant="destructive" size="lg" onClick={() => { remove(entry.id); onClose(); }} aria-label="Verwijderen">
             <Trash2 className="size-4" />
